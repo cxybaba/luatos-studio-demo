@@ -160,6 +160,7 @@ def main():
         a.add_argument('--day', required=True)
         a.add_argument('--time', required=True)
         a.add_argument('--text', required=True)
+        a.add_argument('--end', dest='end_at', help='optional same-day end time HH:MM')
         a.add_argument('--category', choices=cal.GROUPS, default='life')
         a.add_argument('--repeat', choices=cal.FREQ, default='once')
         a.add_argument('--interval', type=int, default=1)

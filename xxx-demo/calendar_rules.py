@@ -11,7 +11,15 @@ def setup(conn):
     conn.execute('''CREATE TABLE IF NOT EXISTS calendar_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, at TEXT NOT NULL,
         text TEXT NOT NULL, category TEXT NOT NULL, frequency TEXT NOT NULL,
-        step INTEGER NOT NULL, weekdays TEXT NOT NULL, until_day TEXT NOT NULL)''')
+        step INTEGER NOT NULL, weekdays TEXT NOT NULL, until_day TEXT NOT NULL,
+        end_at TEXT NOT NULL DEFAULT '')''')
+    def has_end():
+        return any(row[1] == 'end_at' for row in conn.execute('PRAGMA table_info(calendar_events)'))
+    if not has_end():
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            if not has_end():
+                conn.execute("ALTER TABLE calendar_events ADD COLUMN end_at TEXT NOT NULL DEFAULT ''")
 
 
 def month(value):
@@ -28,6 +36,9 @@ def save(conn, args):
         raise ValueError('结束日期不能早于开始日期')
     if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', args.time):
         raise ValueError('时间须为 HH:MM')
+    end_at = getattr(args, 'end_at', None) or ''
+    if end_at and (not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', end_at) or end_at <= args.time):
+        raise ValueError('结束时间需为同一天且晚于开始时间')
     text = args.text.strip()
     if not 1 <= len(text) <= 40 or any(not c.isprintable() for c in text):
         raise ValueError('事项须为 1–40 个可打印字符')
@@ -39,7 +50,7 @@ def save(conn, args):
         weekdays = ''.join(sorted(set(args.weekdays.split(','))))
     else:
         weekdays = str(start.isoweekday()) if args.repeat == 'weekly' else ''
-    event = dict(day=start.isoformat(), at=args.time, text=text, category=args.category,
+    event = dict(day=start.isoformat(), at=args.time, end_at=end_at, text=text, category=args.category,
                  frequency=args.repeat, step=args.interval, weekdays=weekdays,
                  until_day=end.isoformat() if end else '')
     with conn:
@@ -47,12 +58,12 @@ def save(conn, args):
         if args.id is None:
             if conn.execute('SELECT count(*) FROM calendar_events').fetchone()[0] >= 96:
                 raise ValueError('最多保存 96 个日程系列')
-            cur = conn.execute('''INSERT INTO calendar_events(day,at,text,category,frequency,step,weekdays,until_day)
-                  VALUES(:day,:at,:text,:category,:frequency,:step,:weekdays,:until_day)''', event)
+            cur = conn.execute('''INSERT INTO calendar_events(day,at,text,category,frequency,step,weekdays,until_day,end_at)
+                  VALUES(:day,:at,:text,:category,:frequency,:step,:weekdays,:until_day,:end_at)''', event)
             event['id'] = cur.lastrowid
         else:
             event['id'] = args.id
-            if not conn.execute('''UPDATE calendar_events SET day=:day,at=:at,text=:text,category=:category,
+            if not conn.execute('''UPDATE calendar_events SET day=:day,at=:at,end_at=:end_at,text=:text,category=:category,
                 frequency=:frequency,step=:step,weekdays=:weekdays,until_day=:until_day WHERE id=:id''', event).rowcount:
                 raise ValueError('找不到该日程编号')
     return event
@@ -109,7 +120,7 @@ def feed(conn, first, now):
     result = {}
     for n in range(1, last.day+1):
         day = first.replace(day=n)
-        items = [dict(id=e['id'], text=e['text'], at=e['at'], category=e['category'], rule=repeat_label(e))
+        items = [dict(id=e['id'], text=e['text'], at=e['at'], end_at=e['end_at'], category=e['category'], rule=repeat_label(e))
                  for e in events if occurs(e, day)]
         result[day.isoformat()] = items
     for row in notes:

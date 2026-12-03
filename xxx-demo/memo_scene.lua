@@ -37,25 +37,62 @@ end
 function M.demo(y,m,d,zh)
     local w=M.weekday(y,m,d)
     local rows={}
-    local function add(at,cn,en,category,rule,eng)
-        rows[#rows+1]={at=at,text=zh and cn or en,category=category,rule=zh and rule or (eng or '')}
+    local function add(at,cn,en,category,rule,eng,finish)
+        rows[#rows+1]={at=at,end_at=finish,text=zh and cn or en,category=category,rule=zh and rule or (eng or '')}
     end
     if w<=5 then add('07:35','检查书袋和餐盒','Check school bag','home','工作日','Weekdays') end
-    if w==2 or w==4 then add('18:40','游泳练习','Swim practice','learn','每周 二、四','Tue / Thu') end
-    if w==5 then add('19:30','桌游时间','Board game night','home','每周 五','Every Fri') end
+    if w==2 or w==4 then add('18:40','游泳练习','Swim practice','learn','每周 二、四','Tue / Thu','19:30') end
+    if w==5 then add('19:30','桌游时间','Board game night','home','每周 五','Every Fri','20:30') end
     if w==6 then add('09:30','图书馆还书','Return books','learn','每周 六','Every Sat') end
     local a=y-1
     local ordinal=365*a+floor(a/4)-floor(a/100)+floor(a/400)+d
     for i=1,m-1 do ordinal=ordinal+M.days(y,i) end
     if w==7 and floor((ordinal-1)/7)%2==0 then add('16:00','整理绿植','Tend to plants','life','每 2 周 日','Every other Sun') end
-    if d==4 then add('12:20','午间散步','Lunch walk','life','','') end
-    if d==9 then add('20:00','社区观星活动','Stargazing','life','','') end
+    if d==4 then add('12:20','午间散步','Lunch walk','life','','','12:50') end
+    if d==9 then add('20:00','社区观星活动','Stargazing','life','','','21:15') end
     if d==13 then add('10:00','烘焙体验课','Baking workshop','learn','','') end
     if d==16 then add('19:00','家庭相册整理','Sort family albums','home','','') end
     if d==21 then add('17:45','补充厨房用品','Restock kitchen','home','每月 21 日','Monthly on 21') end
     if d==27 then add('15:00','公园骑行','Park cycling','life','','') end
+    if d==4 or d==9 then
+        add('11:45','取包裹','Pick up parcel','life','','')
+        add('12:10','洗衣机清洗餐布','Wash kitchen cloths','home','','','12:45')
+        add('11:00','听英语绘本','Listen to a story','learn','','','11:20')
+        add('10:40','整理书桌','Tidy the desk','home','','','10:55')
+        add('10:22','给绿植补水','Water the plants','life','','')
+        add('19:00','记录阅读笔记','Write a reading note','learn','','','19:20')
+        add('18:10','采购晚餐食材','Shop for dinner','home','','')
+    end
     table.sort(rows,function(a,b) return a.at<b.at end)
     return rows
+end
+local function hm(v)
+    if type(v)~='string' then return nil end
+    local h,m=v:match('^(%d%d):(%d%d)$')
+    h,m=tonumber(h),tonumber(m)
+    if h and h<24 and m<60 then return h*60+m end
+end
+function M.groups(rows,clock)
+    local groups={{},{},{}}
+    local now=hm(clock)
+    for _,e in ipairs(rows) do
+        local start=hm(e.at)
+        local finish=hm(e.end_at)
+        local k=not (now and start) and 2 or now<start and 2 or finish and now<finish and 1 or 3
+        groups[k][#groups[k]+1]=e
+    end
+    return groups
+end
+function M.expanded(groups,manual)
+    local defaults={true,#groups[1]==0,false}
+    local open={}
+    for i=1,3 do
+        if #groups[i]==0 then manual[i]=nil end
+        local choice=manual[i]
+        if choice==nil then choice=defaults[i] end
+        open[i]=#groups[i]>0 and choice
+    end
+    return open
 end
 function M.valid(data,month,maxdays)
     if type(data)~='table' or data.month~=month or type(data.days)~='table' then return false end
@@ -68,7 +105,8 @@ function M.valid(data,month,maxdays)
             or tonumber(key:sub(9))>maxdays or type(rows)~='table' or #rows>144 then return false end
         for _,r in ipairs(rows) do
             if type(r)~='table' or not txt(r.text,160) or not txt(r.rule,128)
-                or type(r.at)~='string' or (#r.at~=0 and not r.at:match('^%d%d:%d%d$'))
+                or (r.at~='' and not hm(r.at))
+                or (r.end_at~=nil and r.end_at~='' and (not hm(r.end_at) or not hm(r.at) or r.end_at<=r.at))
                 or (r.category~='home' and r.category~='learn' and r.category~='life') then return false end
         end
     end

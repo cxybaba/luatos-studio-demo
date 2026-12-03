@@ -11,7 +11,7 @@
 
 ## 客厅日程屏
 
-左栏固定显示当前时间与今天的日程；右栏是可切换的月历，点日期在右侧弹出当日清单，不改变左栏或当前浏览月份。家庭、学习、生活用颜色区分。使用说明介绍怎么用飞书 Agent 新建、取消日程和自定义重复，例如「每两周的周二、周四，到指定日期」。**内置日程和下方截图全部是虚构内容。**
+左栏固定显示当前时间与今天的日程，按「进行中、待开启、已完结」分组，可点标题展开或收起。右栏保留可切换的月历，点日期弹出按时间排列的清单。两侧列表独立上下滑动，不用翻页。使用说明保留飞书 Agent 和自定义重复规则。**示例日程均为虚构，截图用固定的演示时间复现。**
 
 - [在 Studio 运行与配置家庭电脑桥接](./xxx-demo/README.md)
 - [查看飞书 Agent 操作和重复规则](./xxx-demo/AGENT.md)
@@ -21,6 +21,8 @@
 | [![整月日历和当天的虚构安排](./xxx-demo/run-demo-assets/calendar-month.png)](./xxx-demo/run-demo-assets/calendar-month.png) | [![右侧日程弹窗与保持不变的今日清单](./xxx-demo/run-demo-assets/calendar-popup.png)](./xxx-demo/run-demo-assets/calendar-popup.png) |
 | **切换月份** | **使用说明** |
 | [![切换到下个月且左栏不变](./xxx-demo/run-demo-assets/calendar-next-month.png)](./xxx-demo/run-demo-assets/calendar-next-month.png) | [![飞书 Agent 管理日程和创建自定义重复](./xxx-demo/run-demo-assets/calendar-guide.png)](./xxx-demo/run-demo-assets/calendar-guide.png) |
+
+[查看日期弹窗滑动到列表底部的截图](./xxx-demo/run-demo-assets/calendar-popup-scroll.png)。
 
 ## 十字路口信号灯
 

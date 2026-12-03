@@ -1,12 +1,12 @@
 PROJECT='living_room_memo'
-VERSION='2.1.0'
+VERSION='2.2.0'
 local sys=require 'sys'
 local scene=require 'memo_scene'
 local ui=require 'memo_ui'
 -- Empty URL keeps the public demo entirely fictional; configure only a private copy.
 local URL=''
 local KEY=''
-local TAG='home_calendar_v2'
+local TAG='home_calendar_v22'
 local function need(stage,value)
     if not value then log.error(TAG,stage); error(TAG..' '..stage,0) end
     return value
@@ -22,7 +22,8 @@ sys.taskInit(function()
     end
     if not zh then log.warn(TAG,'Chinese font unavailable') end
     local y,m=scene.now()
-    local page,modal_page,guide,modal=1,1,false,nil
+    local guide,modal=false,nil
+    local groups,open,manual={},{},{}
     local cache,paint={},nil
     local shown_day,shown_clock
     local function view(a,b,c)
@@ -33,22 +34,19 @@ sys.taskInit(function()
     local function render()
         local ay,am,ad,clock=scene.now()
         local today=scene.key(ay,am,ad)
-        if today~=shown_day then page=1 end
+        if today~=shown_day then manual={} end
         shown_day,shown_clock=today,clock
         local grid=scene.grid(y,m)
         for _,cell in ipairs(grid) do cell.rows=view(cell.y,cell.m,cell.d) end
         local rows=view(ay,am,ad)
-        local pages=math.max(1,math.ceil(#rows/4))
-        page=math.min(page,pages)
+        groups=scene.groups(rows,clock)
+        open=scene.expanded(groups,manual)
         local panel
         if modal then
-            local entries=view(modal.y,modal.m,modal.d)
-            local maxpage=math.max(1,math.ceil(#entries/4))
-            modal_page=math.min(modal_page,maxpage)
             panel={day=modal.key,week=scene.weekname(modal.y,modal.m,modal.d,zh),
-                entries=entries,page=modal_page,pages=maxpage}
+                entries=view(modal.y,modal.m,modal.d)}
         end
-        paint{y=y,m=m,clock=clock,grid=grid,agenda=rows,pages=pages,page=page,guide=guide,
+        paint{y=y,m=m,clock=clock,grid=grid,groups=groups,open=open,count=#rows,guide=guide,
             today=today,today_week=scene.weekname(ay,am,ad,zh),modal=panel}
     end
     local function refresh() render(); sys.publish('CALENDAR_MONTH') end
@@ -61,7 +59,7 @@ sys.taskInit(function()
     end
     function actions.day(o)
         if o.y<2000 or o.y>2099 then return end
-        modal,modal_page=o,1; refresh()
+        modal=o; refresh()
         log.info(TAG,'popup',o.key,#view(o.y,o.m,o.d),'today',shown_day)
     end
     function actions.close() modal=nil; render(); log.info(TAG,'closed',scene.key(y,m)) end
@@ -70,8 +68,11 @@ sys.taskInit(function()
         log.info(TAG,'month',scene.key(y,m),'today',shown_day)
     end
     function actions.guide() guide=not guide; render(); log.info(TAG,'guide',guide) end
-    function actions.page(delta) page=math.max(1,page+delta); render() end
-    function actions.modal_page(delta) modal_page=math.max(1,modal_page+delta); render() end
+    function actions.toggle(i)
+        if #groups[i]==0 then return end
+        manual[i]=not open[i]; render()
+        log.info(TAG,'group',i,open[i])
+    end
     log.info(TAG,'first frame build')
     paint=ui.build(actions,zh)
     render(); need('first frame refresh',airui.full_refresh())

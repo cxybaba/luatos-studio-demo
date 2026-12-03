@@ -58,6 +58,26 @@ class CalendarRules(unittest.TestCase):
         bridge.arrival(self.conn,now)
         self.assertEqual(bridge.snapshot(self.conn,now)['items'][0]['at'],'19:00')
 
+    def test_end_time_kept_in_repeat_instances(self):
+        event = self.create(end_at='19:20', repeat='daily')
+        now = datetime(2026,12,1,8,tzinfo=bridge.TZ)
+        rows = cal.feed(self.conn, cal.month('2026-12'), now)['days']['2026-12-02']
+        self.assertEqual((rows[0]['id'], rows[0]['at'], rows[0]['end_at']), (event['id'], '18:40', '19:20'))
+        for end_at in ('18:40', '18:30', '24:00'):
+            with self.subTest(end_at=end_at),self.assertRaises(ValueError):
+                self.create(end_at=end_at)
+
+    def test_upgrade_original_database_without_end_time(self):
+        self.conn.executescript('''
+            DROP TABLE calendar_events;
+            CREATE TABLE calendar_events (id INTEGER PRIMARY KEY, day TEXT, at TEXT, text TEXT,
+                category TEXT, frequency TEXT, step INTEGER, weekdays TEXT, until_day TEXT);
+            INSERT INTO calendar_events VALUES(1,'2026-12-01','09:30','借书','learn','once',1,'','');
+        ''')
+        cal.setup(self.conn)
+        cal.setup(self.conn)
+        self.assertEqual(self.conn.execute('SELECT at,end_at FROM calendar_events').fetchone()[:], ('09:30',''))
+
     def test_reject_bad_rules(self):
         for args in ({'repeat':'daily','weekdays':'1'}, {'interval':0}, {'repeat':'weekly','weekdays':'8'}, {'until':'2026-11-30'}, {'time':'25:00'}):
             with self.subTest(args=args),self.assertRaises(ValueError):

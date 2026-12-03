@@ -4,8 +4,8 @@ local C={bg=0xF0EDE5,ink=0x1C332D,sub=0x566962,rail=0x18342D,light=0xB8D3C6,
 local group={home={0xDDF1E6,0x266851,'家庭','Home'},learn={0xE9E6F9,0x594586,'学习','Learn'},life={0xF8E9D6,0x86561D,'生活','Life'}}
 function M.build(act,zh)
     local function t(a,b) return zh and a or b end
-    local function box(p,x,y,w,h,color,r)
-        return assert(airui.container{parent=p,x=x,y=y,w=w,h=h,color=color,radius=r or 0,border_width=0,scrollable=false})
+    local function box(p,x,y,w,h,color,r,scroll)
+        return assert(airui.container{parent=p,x=x,y=y,w=w,h=h,color=color,radius=r or 0,border_width=0,scrollable=scroll or false})
     end
     local function label(p,x,y,w,h,fs,text,color)
         return assert(airui.label{parent=p,x=x,y=y,w=w,h=h,font_size=fs,text=text or '',color=color or C.ink})
@@ -22,17 +22,64 @@ function M.build(act,zh)
     box(left,17,149,252,1,0x48645A)
     label(left,17,164,252,33,25,t('今日日程','Today’s agenda'),C.white)
     local count=label(left,18,203,251,25,16,'',C.light)
-    local agenda={}
-    for i=1,4 do
-        local y=237+(i-1)*68
-        local card=box(left,17,y,252,61,0x25453C,9)
-        agenda[i]={card=card,time=label(card,10,5,81,21,15,'',C.mint),
-            rule=label(card,91,6,152,20,13,'',C.light),text=label(card,10,28,232,28,19,'',C.white)}
+    local function clip(text,n)
+        local stop=utf8.offset(text,n+1)
+        return stop and text:sub(1,stop-1)..'…' or text
     end
-    button(left,17,518,92,34,t('上一页','Prev'),function() act.page(-1) end)
-    button(left,177,518,92,34,t('下一页','Next'),function() act.page(1) end)
-    local page=label(left,121,524,52,24,16,'',C.light)
-    local empty=label(left,19,256,246,38,20,t('这一天暂无日程','No events for this day'),C.light)
+    local function timing(e)
+        if e.at=='' then return t('到家后','On arrival') end
+        return e.end_at and e.end_at~='' and e.at..'–'..e.end_at or e.at
+    end
+    local function signature(rows)
+        local parts={}
+        for _,e in ipairs(rows) do parts[#parts+1]=table.concat({e.at,e.end_at or '',e.text,e.category,e.rule},'\1') end
+        return table.concat(parts,'\2')
+    end
+    local sections={t('进行中','In progress'),t('待开启','Upcoming'),t('已完结','Finished')}
+    local accents={C.mint,0xEBD3A0,0xAFBFBA}
+    local agenda,heads,cards,last_day,last_list
+    local function today_list(s)
+        if s.today~=last_day then
+            if agenda then agenda:destroy() end
+            agenda=box(left,17,231,252,302,C.rail,0,true)
+            heads,cards={},{}
+            for i=1,3 do
+                local h=box(agenda,0,0,244,36,0x25463C,7)
+                h:set_on_click(function() act.toggle(i) end)
+                heads[i]={box=h,label=label(h,10,7,197,23,17,'',accents[i]),
+                    arrow=label(h,213,7,24,23,17,'',accents[i])}
+            end
+            last_day,last_list=s.today,nil
+        end
+        local parts={}
+        for i=1,3 do parts[i]=(s.open[i] and '1' or '0')..signature(s.groups[i]) end
+        local sig=table.concat(parts,'\3')
+        if sig==last_list then return end
+        last_list=sig
+        local y,n=0,0
+        for i,h in ipairs(heads) do
+            local rows=s.groups[i]
+            h.box:set_pos(0,y); h.label:set_text(sections[i]..'  '..#rows)
+            h.arrow:set_text(#rows==0 and '·' or s.open[i] and '−' or '+')
+            y=y+42
+            if s.open[i] then
+                for _,e in ipairs(rows) do
+                    n=n+1
+                    if not cards[n] then
+                        local c=box(agenda,0,y,244,53,0x244139,7)
+                        cards[n]={box=c,meta=label(c,10,5,225,20,14,'',C.light),
+                            text=label(c,10,25,225,27,18,'',C.white)}
+                    end
+                    local c=cards[n]
+                    c.box:set_hidden(false); c.box:set_pos(0,y)
+                    c.meta:set_text(timing(e)); c.text:set_text(clip(e.text,12))
+                    y=y+57
+                end
+            end
+        end
+        for i=n+1,#cards do cards[i].box:set_hidden(true) end
+    end
+    label(left,18,542,250,20,13,t('上下滑动 · 点标题展开或收起','Swipe to scroll · tap a group'),C.light)
 
     local right=box(root,316,16,692,568,C.paper,19)
     label(right,17,13,218,43,30,t('客厅日程','Home calendar'))
@@ -85,57 +132,42 @@ function M.build(act,zh)
     local heading=label(dialog,20,18,474,37,27,'')
     local summary=label(dialog,21,62,550,25,16,'',C.sub)
     button(dialog,509,20,85,37,t('关闭','Close'),act.close)
-    local records={}
-    for i=1,4 do
-        local card=box(dialog,20,99+(i-1)*78,576,72,0xEFF5EE,8)
-        records[i]={card=card,mark=box(card,0,0,5,72,C.mint,0),
-            meta=label(card,14,5,550,23,15,'',C.sub),text=label(card,14,29,549,42,18,'')}
-    end
-    local back=button(dialog,20,433,92,36,t('上一页','Prev'),function() act.modal_page(-1) end)
-    local more=button(dialog,504,433,92,36,t('下一页','Next'),function() act.modal_page(1) end)
-    local pos=label(dialog,276,440,66,23,16,'',C.sub)
+    local list,records,opened_day,last_popup
     shade:set_hidden(true)
     local function popup(s)
         shade:set_hidden(not s)
-        if not s then return end
+        if not s then opened_day=nil; return end
         heading:set_text(s.day..'  '..s.week)
-        summary:set_text(#s.entries==0 and t('这一天暂无日程','No events for this day') or
-            t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events'))
-        back:set_disabled(s.page<=1); more:set_disabled(s.page>=s.pages)
-        pos:set_text(s.page..' / '..s.pages)
-        for i,c in ipairs(records) do
-            local e=s.entries[(s.page-1)*4+i]
-            c.card:set_hidden(not e)
-            if e then
-                local g=group[e.category]
-                c.mark:set_color(g[2]); c.card:set_color(g[1]); c.text:set_text(e.text)
-                c.meta:set_text((e.at~='' and e.at or t('到家后','On arrival'))..'  /  '..t(g[3],g[4])..
-                    (e.rule~='' and '  /  '..e.rule or ''))
-            end
+        if s.day~=opened_day then
+            if list then list:destroy() end
+            list=box(dialog,20,99,576,364,C.paper,0,true)
+            records={}; opened_day,last_popup=s.day,nil
         end
-    end
-    local function clip(text,n)
-        local stop=utf8.offset(text,n+1)
-        if stop then return text:sub(1,stop-1)..'…' end
-        return text
+        local sig=signature(s.entries)
+        if sig==last_popup then return end
+        last_popup=sig
+        summary:set_text(#s.entries==0 and t('这一天暂无日程','No events for this day') or
+            t('日程明细  ','Day events  ')..#s.entries..t(' 项 · 上下滑动',' · swipe to scroll'))
+        for i,e in ipairs(s.entries) do
+            if not records[i] then
+                local card=box(list,0,(i-1)*67,565,67,C.paper,0)
+                box(card,0,66,565,1,C.line)
+                records[i]={box=card,meta=label(card,9,5,546,22,15,'',C.sub),
+                    text=label(card,9,28,546,38,18,'')}
+            end
+            local row=records[i]; local g=group[e.category]
+            row.box:set_hidden(false); row.text:set_text(e.text)
+            row.meta:set_text(timing(e)..'  /  '..t(g[3],g[4])..(e.rule~='' and '  /  '..e.rule or ''))
+        end
+        for i=#s.entries+1,#records do records[i].box:set_hidden(true) end
     end
     return function(s)
         guide:set_hidden(not s.guide)
         clock:set_text(s.clock); current:set_text(s.today..'  '..s.today_week)
         popup(s.modal)
         month:set_text(t(string.format('%d 年 %d 月',s.y,s.m),string.format('%04d / %02d',s.y,s.m)))
-        count:set_text(t('当日安排  ','Day agenda  ')..#s.agenda..t(' 项',' events'))
-        page:set_text(s.page..'/'..s.pages)
-        empty:set_text(#s.agenda==0 and t('这一天暂无日程','No events for this day') or '')
-        for i,a in ipairs(agenda) do
-            local e=s.agenda[(s.page-1)*4+i]
-            a.card:set_hidden(not e)
-            if e then
-                a.time:set_text(e.at~='' and e.at or t('到家后','On arrival'))
-                a.rule:set_text(e.rule=='' and t(group[e.category][3],group[e.category][4]) or clip(e.rule,12))
-                a.text:set_text(clip(e.text,12))
-            end
-        end
+        count:set_text(t('当日安排  ','Day agenda  ')..s.count..t(' 项',' events'))
+        today_list(s)
         grid=s.grid
         for i,v in ipairs(items) do
             local d=grid[i]; local rows=d.rows
