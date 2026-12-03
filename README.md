@@ -14,6 +14,18 @@
 
 车辆从道路边缘持续进入；入口排满时，新车在画面外等待。绿灯允许车辆越过停止线，同一车道上的车辆保持间距。黄灯和全红期间，已进入路口的车辆继续驶离，其他车辆停在停止线前。右上角统计已驶出画面的车辆数。
 
+### 运行演示
+
+[查看运行录屏（约 65 秒，MP4）](./traffic-light-demo/run-demo-assets/traffic-light-demo.mp4)。录屏保留模拟器画面，已去除网页边栏、账号信息、日志和音轨。
+
+**00:22 · 南北左转**：紫色车辆沿左转轨迹通过路口，直行和右转车辆在停止线前等待。
+
+![南北左转绿灯，紫色车辆沿转弯轨迹通过路口](./traffic-light-demo/run-demo-assets/north-south-left-turn.png)
+
+| 00:32 · 全红清空 | 00:39 · 东西直行和右转 |
+| --- | --- |
+| [![全红阶段四个入口均在等候](./traffic-light-demo/run-demo-assets/all-red-clearance.png)](./traffic-light-demo/run-demo-assets/all-red-clearance.png) | [![东西直行和右转放行，南北车辆排队](./traffic-light-demo/run-demo-assets/east-west-through-and-right.png)](./traffic-light-demo/run-demo-assets/east-west-through-and-right.png) |
+
 ### 灯序
 
 | 顺序 | 放行车道 | 绿灯 | 黄灯 | 全红 |
