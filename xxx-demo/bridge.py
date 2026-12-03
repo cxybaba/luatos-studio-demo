@@ -11,6 +11,8 @@ from contextlib import closing
 from datetime import date, datetime, time, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+import calendar_rules as cal
 
 TZ = timezone(timedelta(hours=8))  # Home timezone: China Standard Time
 MAX_NOTES = 48
@@ -26,6 +28,7 @@ def db(path):
             done INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS arrival (day TEXT PRIMARY KEY, at INTEGER NOT NULL);
     ''')
+    cal.setup(conn)
     return conn
 
 
@@ -107,13 +110,21 @@ def serve(path, host, port, key):
             self.wfile.write(data)
 
         def do_GET(self):
-            if self.path != '/v1/screen':
+            url = urlsplit(self.path)
+            if url.path not in ('/v1/screen', '/v2/calendar'):
                 return self.respond(404, {'error': 'not found'})
             given = self.headers.get('Authorization', '').encode('utf-8')
             if key and not hmac.compare_digest(given, ('Bearer ' + key).encode('utf-8')):
                 return self.respond(401, {'error': 'unauthorized'})
-            with closing(db(path)) as conn:
-                self.respond(200, snapshot(conn, now_local()))
+            now = now_local()
+            try:
+                if url.path == '/v2/calendar':
+                    month = cal.month(parse_qs(url.query, max_num_fields=5).get('month', [''])[0])
+                with closing(db(path)) as conn:
+                    payload = cal.feed(conn, month, now) if url.path == '/v2/calendar' else snapshot(conn, now)
+            except ValueError:
+                return self.respond(400, {'error': 'invalid month'})
+            self.respond(200, payload)
 
     with ThreadingHTTPServer((host, port), Handler) as server:
         print(f'Screen feed: http://{host}:{server.server_port}/v1/screen', flush=True)
@@ -141,6 +152,21 @@ def main():
         sub.add_parser(command).add_argument('id', type=int)
     sub.add_parser('arrived')
     sub.add_parser('today')
+    for command in ('event-add', 'event-edit'):
+        a = sub.add_parser(command)
+        a.set_defaults(id=None)
+        if command == 'event-edit':
+            a.add_argument('id', type=int)
+        a.add_argument('--day', required=True)
+        a.add_argument('--time', required=True)
+        a.add_argument('--text', required=True)
+        a.add_argument('--category', choices=cal.GROUPS, default='life')
+        a.add_argument('--repeat', choices=cal.FREQ, default='once')
+        a.add_argument('--interval', type=int, default=1)
+        a.add_argument('--weekdays')
+        a.add_argument('--until')
+    sub.add_parser('event-list').add_argument('--month')
+    sub.add_parser('event-remove').add_argument('id', type=int)
     args = p.parse_args()
     try:
         now = now_local()
@@ -159,6 +185,15 @@ def main():
                     result = save(conn, args.kind, args.day, args.time, args.text, getattr(args, 'id', None))
                 elif args.command == 'arrived':
                     result = arrival(conn, now)
+                elif args.command in ('event-add', 'event-edit'):
+                    result = cal.save(conn, args)
+                elif args.command == 'event-list':
+                    result = cal.feed(conn, cal.month(args.month or now.strftime('%Y-%m')), now)
+                elif args.command == 'event-remove':
+                    with conn:
+                        if not conn.execute('DELETE FROM calendar_events WHERE id=?', (args.id,)).rowcount:
+                            raise ValueError('找不到该日程编号')
+                    result = {'id': args.id, 'status': args.command}
                 elif args.command == 'list':
                     day = date.fromisoformat(args.day).isoformat() if args.day else now.date().isoformat()
                     result = [dict(row) for row in conn.execute('SELECT * FROM notes WHERE day=? ORDER BY id', (day,))]

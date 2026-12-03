@@ -1,91 +1,157 @@
-local M = {}
-local C={bg=0xF2EFE8,paper=0xFFFDFA,ink=0x172C2A,soft=0x536660,rail=0x18332F,
-    mint=0xAEE8CB,white=0xFFFFFF,muted=0xB9D0C4,pale=0xE1F1E8,amber=0xF7DE9D,red=0x9C362D}
-function M.build(act, zh)
-    local function t(c,e) return zh and c or e end
-    local function box(p,x,y,w,h,c,r)
-        return assert(airui.container{parent=p,x=x,y=y,w=w,h=h,color=c,radius=r or 0,
-            border_width=0,scrollable=false},'container')
+local M={}
+local C={bg=0xF0EDE5,ink=0x1C332D,sub=0x566962,rail=0x18342D,light=0xB8D3C6,
+    paper=0xFFFDFA,line=0xE4E8DF,mint=0xB7E4CE,white=0xFFFFFF}
+local group={home={0xDDF1E6,0x266851,'家庭','Home'},learn={0xE9E6F9,0x594586,'学习','Learn'},life={0xF8E9D6,0x86561D,'生活','Life'}}
+function M.build(act,zh)
+    local function t(a,b) return zh and a or b end
+    local function box(p,x,y,w,h,color,r)
+        return assert(airui.container{parent=p,x=x,y=y,w=w,h=h,color=color,radius=r or 0,border_width=0,scrollable=false})
     end
-    local function label(p,x,y,w,h,size,text,color)
-        return assert(airui.label{parent=p,x=x,y=y,w=w,h=h,font_size=size,text=text or '',color=color or C.ink},'label')
+    local function label(p,x,y,w,h,fs,text,color)
+        return assert(airui.label{parent=p,x=x,y=y,w=w,h=h,font_size=fs,text=text or '',color=color or C.ink})
     end
-    local function btn(p,x,y,w,h,txt,fn,pale)
-        return assert(airui.button{parent=p,x=x,y=y,w=w,h=h,text=txt,font_size=18,on_click=fn,
-            style={bg_color=pale and C.pale or C.rail,pressed_bg_color=0x568071,
-                text_color=pale and C.ink or C.white,radius=11,pad=0}},'button')
+    local function button(p,x,y,w,h,text,fn)
+        return assert(airui.button{parent=p,x=x,y=y,w=w,h=h,text=text,font_size=16,on_click=fn,
+            style={bg_color=0xE4EFE7,pressed_bg_color=0xC9E0D2,text_color=C.ink,radius=8,pad=0}})
     end
     local root=box(nil,0,0,1024,600,C.bg)
-    local rail=box(root,20,20,254,560,C.rail,22)
-    label(rail,20,22,214,24,16,'HOME MEMO  /  01',C.mint)
-    local clock=label(rail,18,69,215,74,55,'--:--',C.white)
-    local day=label(rail,21,153,214,24,18,'',C.muted)
-    box(rail,20,207,212,1,0x45635A)
-    label(rail,20,232,215,26,19,t('下一次提醒','NEXT REMINDER'),C.muted)
-    local next_at=label(rail,20,268,214,51,35,'--:--',C.mint)
-    local wait_count=label(rail,20,340,216,28,18,'',C.white)
-    local home_count=label(rail,20,379,216,28,18,'',C.white)
-    box(rail,20,448,212,1,0x45635A)
-    local mode=label(rail,20,470,216,30,18,'',C.mint)
-    local detail=label(rail,20,507,216,40,15,'',C.muted)
-
-    local pane=box(root,294,20,710,560,C.paper,22)
-    local title=label(pane,24,21,505,55,37,t('客厅备忘录','Living room memo'))
-    local subtitle=label(pane,26,83,650,32,18,'',C.soft)
-    local pagebtn=btn(pane,550,30,132,41,t('使用说明','Guide'),act.guide,true)
-    local cards={}
-    for i=1,3 do
-        local card=box(pane,24,129+(i-1)*104,662,92,i%2==1 and 0xF2F7F1 or 0xF5F3EA,14)
-        local kind=label(card,17,8,620,22,16,'',C.soft)
-        local text=label(card,17,33,628,55,21,'')
-        cards[i]={kind=kind,text=text}
+    local left=box(root,16,16,286,568,C.rail,19)
+    label(left,17,16,252,22,14,'HOME CALENDAR  /  UTC+8',C.mint)
+    local clock=label(left,15,40,248,67,52,'',C.white)
+    local current=label(left,18,110,254,27,17,'',C.light)
+    box(left,17,149,252,1,0x48645A)
+    label(left,17,164,252,33,25,t('今日日程','Today’s agenda'),C.white)
+    local count=label(left,18,203,251,25,16,'',C.light)
+    local agenda={}
+    for i=1,4 do
+        local y=237+(i-1)*68
+        local card=box(left,17,y,252,61,0x25453C,9)
+        agenda[i]={card=card,time=label(card,10,5,81,21,15,'',C.mint),
+            rule=label(card,91,6,152,20,13,'',C.light),text=label(card,10,28,232,28,19,'',C.white)}
     end
-    local modebtn=btn(pane,24,460,174,43,t('连接家庭电脑','Connect bridge'),act.mode,false)
-    local timebtn=btn(pane,210,460,152,43,t('快进到 08:00','Jump to 08:00'),act.jump,true)
-    local homebtn=btn(pane,374,460,142,43,t('模拟到家','Demo arrival'),act.arrive,true)
-    local nextbtn=btn(pane,528,460,158,43,t('下一页','Next page'),act.next,true)
-    local footer=label(pane,25,522,654,27,15,'',C.soft)
+    button(left,17,518,92,34,t('上一页','Prev'),function() act.page(-1) end)
+    button(left,177,518,92,34,t('下一页','Next'),function() act.page(1) end)
+    local page=label(left,121,524,52,24,16,'',C.light)
+    local empty=label(left,19,256,246,38,20,t('这一天暂无日程','No events for this day'),C.light)
 
-    return function(s, live, status, guide, page)
-        local function set(w,v) w:set_text(v) end
-        set(clock,s and s.clock or '--:--')
-        set(day,s and (s.day..'  /  UTC+8') or 'UTC+8')
-        set(next_at,s and s.next_at~='' and s.next_at or '--:--')
-        set(wait_count,t('定时待显示  ','Scheduled  ')..(s and s.pending_time or '-'))
-        set(home_count,t('等待到家  ','Awaiting home  ')..(s and s.pending_arrival or '-'))
-        local status_text={online=t('已连接家庭电脑','Home bridge online'),connecting=t('正在连接…','Connecting…'),
-            offline=t('离线 · 保留上次画面','Offline / last view'),failed=t('未连上家庭电脑','Bridge unavailable')}
-        set(mode,live and status_text[status] or t('离线情景演示','SCENARIO PREVIEW'))
-        set(detail,live and t('飞书 Agent → 家庭电脑','Chat agent → home PC') or t('示例清单 · 演示时钟','Sample list / demo clock'))
-        set(title,guide and t('怎样让客厅屏提醒','How it works') or t('客厅备忘录','Living room memo'))
-        set(pagebtn,guide and t('返回清单','Back to list') or t('使用说明','Guide'))
-        set(modebtn,live and t('返回情景演示','Scenario demo') or t('连接家庭电脑','Connect bridge'))
-        set(timebtn,live and t('立即刷新','Sync now') or t('快进到 08:00','Jump to 08:00'))
-        set(homebtn,live and t('到家用飞书','Use chat for arrival') or t('模拟到家','Demo arrival'))
-        local total=s and #s.items or 0
-        local pages=math.max(1,math.ceil(total/3))
-        page=math.max(1,math.min(page,pages))
-        set(nextbtn, (live or pages>1) and (t('翻页 ','Page ')..page..'/'..pages) or t('重置演示','Reset demo'))
-        set(subtitle,guide and t('用飞书聊天管理 · 到点才显示正文','Manage by chat; the text appears only when due') or
-            t('当前可见  ','Visible now  ')..total..t(' 条',' items'))
-        local steps={
-            {t('01  晚上记录','01  Plan the night before'),t('在飞书告诉 Agent：明早八点，提醒带钥匙。','Tell the agent: remind me to take the keys tomorrow at 08:00.')},
-            {t('02  客厅小屏按时显示','02  Show it on time'),t('家庭电脑保存清单；小屏从家庭电脑读取。','The home computer stores the list; this screen reads it.')},
-            {t('03  下班到家','03  Arriving home'),t('在飞书说“我到家了”，再显示到家清单。','Say “I am home” in chat to show the arrival list.')}
-        }
-        for i,card in ipairs(cards) do
-            local row=s and s.items[(page-1)*3+i]
-            if guide then set(card.kind,steps[i][1]); set(card.text,steps[i][2])
-            elseif row then
-                set(card.kind,(row.kind=='arrival' and t('到家  /  ','ARRIVAL  /  ') or t('定时  /  ','SCHEDULED  /  '))..row.at)
-                set(card.text,row.text)
-            elseif total==0 and i==1 then
-                set(card.kind,t('等待提醒','WAITING'))
-                set(card.text,live and not s and t('请先启动本机桥接服务。','Start the home bridge first.') or t('到点或确认到家后，清单才会显示。','Items appear when due or after arrival is confirmed.'))
-            else set(card.kind,''); set(card.text,'') end
+    local right=box(root,316,16,692,568,C.paper,19)
+    label(right,17,13,218,43,30,t('客厅日程','Home calendar'))
+    local month=label(right,19,58,350,33,23,'',C.ink)
+    button(right,411,18,42,34,'<',function() act.month(-1) end)
+    button(right,459,18,42,34,'>',function() act.month(1) end)
+    button(right,507,18,58,34,t('今天','Today'),act.today)
+    button(right,572,18,102,34,t('使用说明','Guide'),act.guide)
+    for i,g in ipairs({'home','learn','life'}) do
+        local p=group[g]; local x=462+(i-1)*67
+        box(right,x,69,10,10,p[2],4)
+        label(right,x+14,64,49,21,14,t(p[3],p[4]),C.sub)
+    end
+    local names=zh and {'周一','周二','周三','周四','周五','周六','周日'} or {'Mon','Tue','Wed','Thu','Fri','Sat','Sun'}
+    local grid,items={},{}
+    for i,n in ipairs(names) do label(right,23+(i-1)*94,104,84,23,15,n,i>=6 and 0x86561D or C.sub) end
+    for i=1,42 do
+        local x=17+((i-1)%7)*94; local y=133+math.floor((i-1)/7)*70
+        local cell=box(right,x,y,91,68,C.paper,7)
+        cell:set_on_click(function() if grid[i] then act.day(grid[i]) end end)
+        local num=label(cell,6,2,53,24,17,'')
+        local more=label(cell,60,5,30,19,12,'',C.sub)
+        local chips={}
+        for j=1,2 do
+            local pill=box(cell,4,25+(j-1)*20,83,17,C.line,4)
+            chips[j]={pill=pill,txt=label(pill,4,0,76,17,13,'')}
         end
-        set(footer,live and t('只显示当天已触发事项  /  不采集定位','Today’s triggered reminders / no location tracking') or
-            t('按“快进”看早晨清单，按“模拟到家”看晚间清单','Jump to see morning notes; simulate arrival for evening notes'))
+        items[i]={cell=cell,num=num,more=more,chips=chips}
+    end
+
+    local guide=box(root,16,16,992,568,C.paper,18)
+    label(guide,24,21,720,51,34,t('用飞书 Agent 管理客厅日程','Manage the family calendar by chat'))
+    button(guide,849,27,118,38,t('返回日历','Back'),act.guide)
+    local steps={
+        {t('01  新建一个日程','01  Add an event'),t('「周六上午九点半去图书馆还书。」','“Return library books Saturday at 09:30.”')},
+        {t('02  自定义重复','02  Set a custom repeat'),t('「每隔两周，周二和周四 18:40 游泳，到 3 月 31 日。」','“Swim every other week, Tue and Thu at 18:40, through March 31.”')},
+        {t('03  更改或取消','03  Edit or cancel'),t('「把下周的烘焙课调到十点。」先让 Agent 确认日期和事项。','“Move next week’s baking class to 10:00.” Confirm the event and date first.')},
+        {t('04  看一眼当天安排','04  View a day'),t('点月历日期打开清单弹窗；左侧始终显示今天。','Tap a date for a popup; the left column always shows today.')}
+    }
+    for i,s in ipairs(steps) do
+        local card=box(guide,24,98+(i-1)*108,944,96,i%2==1 and 0xEFF5EE or 0xF6F2EA,12)
+        label(card,16,9,907,27,18,s[1],C.sub)
+        label(card,16,39,908,50,23,s[2])
+    end
+    -- Cover only the month panel, keeping the live day agenda readable.
+    local shade=box(right,0,0,692,568,0xDCE5DC,19)
+    shade:set_on_click(act.close)
+    local dialog=box(shade,38,39,616,490,C.paper,17)
+    dialog:set_on_click(function() end)
+    local heading=label(dialog,20,18,474,37,27,'')
+    local summary=label(dialog,21,62,550,25,16,'',C.sub)
+    button(dialog,509,20,85,37,t('关闭','Close'),act.close)
+    local records={}
+    for i=1,4 do
+        local card=box(dialog,20,99+(i-1)*78,576,72,0xEFF5EE,8)
+        records[i]={card=card,mark=box(card,0,0,5,72,C.mint,0),
+            meta=label(card,14,5,550,23,15,'',C.sub),text=label(card,14,29,549,42,18,'')}
+    end
+    local back=button(dialog,20,433,92,36,t('上一页','Prev'),function() act.modal_page(-1) end)
+    local more=button(dialog,504,433,92,36,t('下一页','Next'),function() act.modal_page(1) end)
+    local pos=label(dialog,276,440,66,23,16,'',C.sub)
+    shade:set_hidden(true)
+    local function popup(s)
+        shade:set_hidden(not s)
+        if not s then return end
+        heading:set_text(s.day..'  '..s.week)
+        summary:set_text(#s.entries==0 and t('这一天暂无日程','No events for this day') or
+            t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events'))
+        back:set_disabled(s.page<=1); more:set_disabled(s.page>=s.pages)
+        pos:set_text(s.page..' / '..s.pages)
+        for i,c in ipairs(records) do
+            local e=s.entries[(s.page-1)*4+i]
+            c.card:set_hidden(not e)
+            if e then
+                local g=group[e.category]
+                c.mark:set_color(g[2]); c.card:set_color(g[1]); c.text:set_text(e.text)
+                c.meta:set_text((e.at~='' and e.at or t('到家后','On arrival'))..'  /  '..t(g[3],g[4])..
+                    (e.rule~='' and '  /  '..e.rule or ''))
+            end
+        end
+    end
+    local function clip(text,n)
+        local stop=utf8.offset(text,n+1)
+        if stop then return text:sub(1,stop-1)..'…' end
+        return text
+    end
+    return function(s)
+        guide:set_hidden(not s.guide)
+        clock:set_text(s.clock); current:set_text(s.today..'  '..s.today_week)
+        popup(s.modal)
+        month:set_text(t(string.format('%d 年 %d 月',s.y,s.m),string.format('%04d / %02d',s.y,s.m)))
+        count:set_text(t('当日安排  ','Day agenda  ')..#s.agenda..t(' 项',' events'))
+        page:set_text(s.page..'/'..s.pages)
+        empty:set_text(#s.agenda==0 and t('这一天暂无日程','No events for this day') or '')
+        for i,a in ipairs(agenda) do
+            local e=s.agenda[(s.page-1)*4+i]
+            a.card:set_hidden(not e)
+            if e then
+                a.time:set_text(e.at~='' and e.at or t('到家后','On arrival'))
+                a.rule:set_text(e.rule=='' and t(group[e.category][3],group[e.category][4]) or clip(e.rule,12))
+                a.text:set_text(clip(e.text,12))
+            end
+        end
+        grid=s.grid
+        for i,v in ipairs(items) do
+            local d=grid[i]; local rows=d.rows
+            local picked=s.modal and d.key==s.modal.day; local today=d.key==s.today
+            v.cell:set_color(picked and 0xD9EEE1 or d.other and 0xF5F4EF or i%7>=6 and 0xFAF7F1 or 0xF8FAF6)
+            v.cell:set_border_color(today and 0x339264 or picked and 0x94C3A5 or C.line,today and 2 or 1)
+            v.num:set_text(tostring(d.d)..(today and t(' 今',' *') or ''))
+            v.num:set_color(d.other and 0x89938D or C.ink)
+            v.more:set_text(#rows>2 and '+'..(#rows-2) or '')
+            for j,c in ipairs(v.chips) do
+                local e=rows[j]; c.pill:set_hidden(not e)
+                if e then
+                    local g=group[e.category]; c.pill:set_color(g[1]); c.txt:set_color(g[2]); c.txt:set_text(clip(e.text,5))
+                end
+            end
+        end
     end
 end
 return M

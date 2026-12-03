@@ -1,45 +1,77 @@
-local M = {}
-local rows = {
-    {id=1, kind='time', minute=480, text='带上钥匙和工牌', en='Take keys and work badge'},
-    {id=2, kind='time', minute=480, text='书包里放水杯和作业本', en='Pack water bottle and homework'},
-    {id=3, kind='arrival', text='把洗好的衣服晾起来', en='Hang out the laundry'},
-    {id=4, kind='arrival', text='陪孩子读书二十分钟', en='Read with the kids for 20 minutes'}
-}
-local function clock(m) return string.format('%02d:%02d',math.floor(m/60),m%60) end
-
-function M.sample(minute, arrived, zh)
-    local s={day='2026-12-04',clock=clock(minute),items={},pending_time=0,
-        pending_arrival=0,next_at='',arrived=arrived~=nil}
-    for _,r in ipairs(rows) do
-        local when=r.kind=='time' and r.minute or arrived
-        if r.kind=='arrival' and not arrived then
-            s.pending_arrival=s.pending_arrival+1
-        elseif minute<when then
-            s.pending_time=s.pending_time+1
-            if s.next_at=='' then s.next_at=clock(when) end
-        else
-            s.items[#s.items+1]={id=r.id,kind=r.kind,at=clock(when),text=zh and r.text or r.en}
+local M={}
+local floor=math.floor
+local weeks={'周一','周二','周三','周四','周五','周六','周日'}
+local short={'Mon','Tue','Wed','Thu','Fri','Sat','Sun'}
+local function leap(y) return y%4==0 and (y%100~=0 or y%400==0) end
+function M.days(y,m) return ({31,leap(y) and 29 or 28,31,30,31,30,31,31,30,31,30,31})[m] end
+function M.month(y,m,d)
+    local n=y*12+m-1+d
+    return floor(n/12),n%12+1
+end
+function M.key(y,m,d)
+    if d then return string.format('%04d-%02d-%02d',y,m,d) end
+    return string.format('%04d-%02d',y,m)
+end
+function M.weekday(y,m,d)
+    local t={0,3,2,5,0,3,5,1,4,6,2,4}
+    if m<3 then y=y-1 end
+    return (y+floor(y/4)-floor(y/100)+floor(y/400)+t[m]+d+6)%7+1
+end
+function M.weekname(y,m,d,zh) return (zh and weeks or short)[M.weekday(y,m,d)] end
+function M.now()
+    local dt=os.date('!*t',os.time()+8*3600)
+    if not dt or dt.year<2000 or dt.year>2099 then return 2026,12,4,'--:--' end
+    return dt.year,dt.month,dt.day,string.format('%02d:%02d',dt.hour,dt.min)
+end
+function M.grid(y,m)
+    local grid={}
+    local offset=M.weekday(y,m,1)-1
+    for i=1,42 do
+        local a,b,d=y,m,i-offset
+        if d<1 then a,b=M.month(y,m,-1); d=d+M.days(a,b)
+        elseif d>M.days(y,m) then a,b=M.month(y,m,1); d=d-M.days(y,m) end
+        grid[i]={y=a,m=b,d=d,key=M.key(a,b,d),other=b~=m}
+    end
+    return grid
+end
+function M.demo(y,m,d,zh)
+    local w=M.weekday(y,m,d)
+    local rows={}
+    local function add(at,cn,en,category,rule,eng)
+        rows[#rows+1]={at=at,text=zh and cn or en,category=category,rule=zh and rule or (eng or '')}
+    end
+    if w<=5 then add('07:35','检查书袋和餐盒','Check school bag','home','工作日','Weekdays') end
+    if w==2 or w==4 then add('18:40','游泳练习','Swim practice','learn','每周 二、四','Tue / Thu') end
+    if w==5 then add('19:30','桌游时间','Board game night','home','每周 五','Every Fri') end
+    if w==6 then add('09:30','图书馆还书','Return books','learn','每周 六','Every Sat') end
+    local a=y-1
+    local ordinal=365*a+floor(a/4)-floor(a/100)+floor(a/400)+d
+    for i=1,m-1 do ordinal=ordinal+M.days(y,i) end
+    if w==7 and floor((ordinal-1)/7)%2==0 then add('16:00','整理绿植','Tend to plants','life','每 2 周 日','Every other Sun') end
+    if d==4 then add('12:20','午间散步','Lunch walk','life','','') end
+    if d==9 then add('20:00','社区观星活动','Stargazing','life','','') end
+    if d==13 then add('10:00','烘焙体验课','Baking workshop','learn','','') end
+    if d==16 then add('19:00','家庭相册整理','Sort family albums','home','','') end
+    if d==21 then add('17:45','补充厨房用品','Restock kitchen','home','每月 21 日','Monthly on 21') end
+    if d==27 then add('15:00','公园骑行','Park cycling','life','','') end
+    table.sort(rows,function(a,b) return a.at<b.at end)
+    return rows
+end
+function M.valid(data,month,maxdays)
+    if type(data)~='table' or data.month~=month or type(data.days)~='table' then return false end
+    local function txt(s,n) return type(s)=='string' and #s<=n and not s:find('[%z\1-\31\127]') end
+    local count=0
+    for key,rows in pairs(data.days) do
+        count=count+1
+        if count>maxdays or type(key)~='string' or key:sub(1,8)~=month..'-'
+            or not key:sub(9):match('^%d%d$') or tonumber(key:sub(9))<1
+            or tonumber(key:sub(9))>maxdays or type(rows)~='table' or #rows>144 then return false end
+        for _,r in ipairs(rows) do
+            if type(r)~='table' or not txt(r.text,160) or not txt(r.rule,128)
+                or type(r.at)~='string' or (#r.at~=0 and not r.at:match('^%d%d:%d%d$'))
+                or (r.category~='home' and r.category~='learn' and r.category~='life') then return false end
         end
     end
-    return s
-end
-
-local function time_ok(s)
-    if type(s)~='string' then return false end
-    local h,m=s:match('^(%d%d):(%d%d)$')
-    return h and tonumber(h)<24 and tonumber(m)<60
-end
-local function count_ok(n) return type(n)=='number' and n>=0 and n<=48 and n%1==0 end
-function M.valid(s)
-    if type(s)~='table' or type(s.day)~='string' or not s.day:match('^%d%d%d%d%-%d%d%-%d%d$')
-        or not time_ok(s.clock) or not count_ok(s.pending_time) or not count_ok(s.pending_arrival)
-        or (s.next_at~='' and not time_ok(s.next_at)) or type(s.arrived)~='boolean'
-        or type(s.items)~='table' or #s.items+s.pending_time+s.pending_arrival>48 then return false end
-    for _,r in ipairs(s.items) do
-        if type(r)~='table' or type(r.id)~='number' or r.id<1 or not time_ok(r.at)
-            or (r.kind~='time' and r.kind~='arrival') or type(r.text)~='string'
-            or #r.text==0 or #r.text>160 or r.text:find('[%z\1-\31\127]') then return false end
-    end
-    return true
+    return count==maxdays
 end
 return M
