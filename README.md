@@ -7,6 +7,20 @@
 | 项目 | 演示内容 | 运行环境 |
 | --- | --- | --- |
 | [十字路口信号灯](#十字路口信号灯)（[`traffic-light-demo/`](./traffic-light-demo/)） | 四向灯态、车道倒计时、车辆排队与通行 | 支持 AirUI 的 LuatOS Studio 模拟器，1024 × 600 |
+| [客厅备忘录屏](#客厅备忘录屏)（[`xxx-demo/`](./xxx-demo/)） | 出门清单定时显示、到家清单、家庭电脑桥接 | AirUI 模拟器 1024 × 600；联网联调需 Python |
+
+## 客厅备忘录屏
+
+手机通过飞书 Agent 管理备忘录，家中电脑将事项保存到本地 SQLite，客厅屏通过只读接口同步。比如次日 **08:00** 显示钥匙、工牌、水杯和作业本；在飞书说「我到家了」后显示家务与亲子学习清单。不采集定位。
+
+- [在 Studio 运行与连接家庭电脑](./xxx-demo/README.md)：不接网络服务也能试用两个内置情景。连接模式可用本机命令验证真实写入与屏幕刷新。
+- [给飞书 Agent 的接入约定](./xxx-demo/AGENT.md)：本机命令支持新增、修改、查询、完成、删除、确认到家。真实飞书部署需另配授权 Agent；这版验证了模拟器和本机桥接，尚未验证真机。
+
+| 07:59 · 等待展示 | 08:00 · 出门清单 |
+| --- | --- |
+| [![定时提醒未到点，屏幕不显示正文](./xxx-demo/run-demo-assets/waiting-before-0800.png)](./xxx-demo/run-demo-assets/waiting-before-0800.png) | [![八点自动出现两条出门提醒](./xxx-demo/run-demo-assets/scheduled-at-0800.png)](./xxx-demo/run-demo-assets/scheduled-at-0800.png) |
+| **18:25 · 确认到家** | **第二页 · 使用说明** |
+| [![到家提醒显示晾衣服和读书](./xxx-demo/run-demo-assets/arrival-evening.png)](./xxx-demo/run-demo-assets/arrival-evening.png) | [![屏幕上的飞书管理流程](./xxx-demo/run-demo-assets/usage-guide.png)](./xxx-demo/run-demo-assets/usage-guide.png) |
 
 ## 十字路口信号灯
 
