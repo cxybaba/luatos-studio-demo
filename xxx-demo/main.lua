@@ -1,12 +1,12 @@
 PROJECT='living_room_memo'
-VERSION='2.2.0'
+VERSION='2.3.0'
 local sys=require 'sys'
 local scene=require 'memo_scene'
 local ui=require 'memo_ui'
 -- Empty URL keeps the public demo entirely fictional; configure only a private copy.
 local URL=''
 local KEY=''
-local TAG='home_calendar_v22'
+local TAG='home_calendar_v23'
 local function need(stage,value)
     if not value then log.error(TAG,stage); error(TAG..' '..stage,0) end
     return value
@@ -21,7 +21,9 @@ sys.taskInit(function()
         zh=ok and not not font
     end
     if not zh then log.warn(TAG,'Chinese font unavailable') end
-    local y,m=scene.now()
+    local y,m,d=scene.now()
+    local week=scene.week(y,m,d)
+    local follow=true
     local guide,modal=false,nil
     local groups,open,manual={},{},{}
     local cache,paint={},nil
@@ -34,10 +36,15 @@ sys.taskInit(function()
     local function render()
         local ay,am,ad,clock=scene.now()
         local today=scene.key(ay,am,ad)
-        if today~=shown_day then manual={} end
+        if today~=shown_day then
+            manual={}
+            if follow then
+                local current=scene.week(ay,am,ad)
+                if current[1].key~=week[1].key then week=current end
+            end
+        end
         shown_day,shown_clock=today,clock
-        local grid=scene.grid(y,m)
-        for _,cell in ipairs(grid) do cell.rows=view(cell.y,cell.m,cell.d) end
+        for _,day in ipairs(week) do day.rows=day.supported and view(day.y,day.m,day.d) or {} end
         local rows=view(ay,am,ad)
         groups=scene.groups(rows,clock)
         open=scene.expanded(groups,manual)
@@ -46,26 +53,31 @@ sys.taskInit(function()
             panel={day=modal.key,week=scene.weekname(modal.y,modal.m,modal.d,zh),
                 entries=view(modal.y,modal.m,modal.d)}
         end
-        paint{y=y,m=m,clock=clock,grid=grid,groups=groups,open=open,count=#rows,guide=guide,
+        paint{range=scene.week_text(week,zh),clock=clock,week=week,groups=groups,open=open,count=#rows,guide=guide,
             today=today,today_week=scene.weekname(ay,am,ad,zh),modal=panel}
     end
-    local function refresh() render(); sys.publish('CALENDAR_MONTH') end
+    local function refresh() render(); sys.publish('CALENDAR_WEEK') end
     local actions={}
-    function actions.month(delta)
-        local a,b=scene.month(y,m,delta)
-        if a<2000 or a>2099 then return end
-        y,m,modal=a,b,nil; refresh()
-        log.info(TAG,'month',scene.key(y,m),'today',shown_day)
+    local function log_week()
+        log.info(TAG,'week',week[1].key,week[7].key,'today',shown_day)
+    end
+    function actions.week(delta)
+        local start=week[1]
+        local next_week=scene.week(start.y,start.m,start.d,delta)
+        if not (next_week[1].supported or next_week[7].supported) then return end
+        week,follow,modal=next_week,false,nil
+        refresh(); log_week()
     end
     function actions.day(o)
-        if o.y<2000 or o.y>2099 then return end
+        if not o.supported then return end
         modal=o; refresh()
         log.info(TAG,'popup',o.key,#view(o.y,o.m,o.d),'today',shown_day)
     end
-    function actions.close() modal=nil; render(); log.info(TAG,'closed',scene.key(y,m)) end
+    function actions.close() modal=nil; render(); log.info(TAG,'closed',week[1].key) end
     function actions.today()
-        y,m=scene.now(); modal=nil; refresh()
-        log.info(TAG,'month',scene.key(y,m),'today',shown_day)
+        local ay,am,ad=scene.now()
+        week,follow,modal=scene.week(ay,am,ad),true,nil
+        refresh(); log_week()
     end
     function actions.guide() guide=not guide; render(); log.info(TAG,'guide',guide) end
     function actions.toggle(i)
@@ -76,10 +88,11 @@ sys.taskInit(function()
     log.info(TAG,'first frame build')
     paint=ui.build(actions,zh)
     render(); need('first frame refresh',airui.full_refresh())
-    log.info(TAG,'READY home_calendar 1024 600',shown_day)
+    log.info(TAG,'READY home_calendar 1024 600',shown_day); log_week()
     sys.timerLoopStart(function()
         local a,b,c,clock=scene.now()
-        if clock~=shown_clock or scene.key(a,b,c)~=shown_day then render() end
+        if scene.key(a,b,c)~=shown_day then refresh()
+        elseif clock~=shown_clock then render() end
     end,1000)
     if URL=='' or not http or not json then return end
     local function fetch(a,b)
@@ -96,27 +109,30 @@ sys.taskInit(function()
         end
     end
     while true do
-        local a,b=y,m
-        local active=modal
-        local ay,am=scene.now()
+        local browsed=week
+        local ay,am,ad=scene.now()
+        local day_key=scene.key(ay,am,ad)
         local keep={}
-        local function ensure(yy,mm,update)
+        local function ensure(yy,mm)
+            if yy<2000 or yy>2099 then return end
             local key=scene.key(yy,mm)
-            if not keep[key] and (update or not cache[key]) then pcall(fetch,yy,mm) end
-            keep[key]=true
+            if not keep[key] then
+                keep[key]=true
+                pcall(fetch,yy,mm)
+            end
         end
-        ensure(ay,am,true)
-        ensure(a,b,true)
-        if active then ensure(active.y,active.m,true) end
-        for _,delta in ipairs({-1,1}) do
-            local py,pm=scene.month(a,b,delta)
-            if a==y and b==m then ensure(py,pm,false) end
+        ensure(ay,am)
+        for _,day in ipairs(browsed) do
+            if browsed~=week then break end
+            ensure(day.y,day.m)
         end
-        if a==y and b==m and active==modal then
+        local cy,cm,cd=scene.now()
+        local settled=browsed==week and day_key==scene.key(cy,cm,cd)
+        if settled then
             for k in pairs(cache) do if not keep[k] then cache[k]=nil end end
         end
         render()
-        if a==y and b==m and active==modal then sys.waitUntil('CALENDAR_MONTH',3000) end
+        if settled and browsed==week then sys.waitUntil('CALENDAR_WEEK',3000) end
     end
 end)
 sys.run()

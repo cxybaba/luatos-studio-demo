@@ -23,16 +23,27 @@ function M.now()
     if not dt or dt.year<2000 or dt.year>2099 then return 2026,12,4,'--:--' end
     return dt.year,dt.month,dt.day,string.format('%02d:%02d',dt.hour,dt.min)
 end
-function M.grid(y,m)
-    local grid={}
-    local offset=M.weekday(y,m,1)-1
-    for i=1,42 do
-        local a,b,d=y,m,i-offset
-        if d<1 then a,b=M.month(y,m,-1); d=d+M.days(a,b)
-        elseif d>M.days(y,m) then a,b=M.month(y,m,1); d=d-M.days(y,m) end
-        grid[i]={y=a,m=b,d=d,key=M.key(a,b,d),other=b~=m}
+local function shift(y,m,d,delta)
+    d=d+delta
+    while d<1 do y,m=M.month(y,m,-1); d=d+M.days(y,m) end
+    while d>M.days(y,m) do d=d-M.days(y,m); y,m=M.month(y,m,1) end
+    return y,m,d
+end
+function M.week(y,m,d,offset)
+    y,m,d=shift(y,m,d,1-M.weekday(y,m,d)+7*(offset or 0))
+    local days={}
+    for i=1,7 do
+        days[i]={y=y,m=m,d=d,key=M.key(y,m,d),supported=y>=2000 and y<=2099}
+        y,m,d=shift(y,m,d,1)
     end
-    return grid
+    return days
+end
+function M.week_text(days,zh)
+    local a,b=days[1],days[7]
+    if not zh then return a.key..' – '..b.key end
+    local last=b.y==a.y and string.format('%d 月 %d 日',b.m,b.d)
+        or string.format('%d 年 %d 月 %d 日',b.y,b.m,b.d)
+    return string.format('%d 年 %d 月 %d 日  –  %s',a.y,a.m,a.d,last)
 end
 function M.demo(y,m,d,zh)
     local w=M.weekday(y,m,d)
