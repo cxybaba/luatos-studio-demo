@@ -92,6 +92,10 @@ def run(app, out):
                 shot('calendar-week')
                 click(147,394); marker('group 2 true')
                 shot('calendar-category-tags')
+                click(537,531); marker('popup 2026-12-06 0')
+                shot('calendar-empty-day'); click(905,94)
+                click(537,211); marker('popup 2026-12-01 2')
+                shot('calendar-repeat-tags'); click(905,94)
                 click(537,391); marker('popup 2026-12-04 10')
                 before=shot('calendar-popup')
                 assert rpc('pointer',type='down',button='left',x=692,y=499)['ok']
@@ -105,7 +109,7 @@ def run(app, out):
                 first = json.loads(run_cli('list','--from','2026-12-04','--to','2026-12-04'))[0]
                 checkpoint=len(logs())
                 run_cli('update',str(first['id']),'--day','2026-12-04','--start','07:35','--title','数据库改名验证','--category','home')
-                run_cli('create','--day','2026-12-04','--start','08:00','--title','接口联调新增事项')
+                run_cli('create','--day','2026-12-04','--start','08:00','--title','接口联调新增事项','--repeat-label','这周')
                 marker('synced 2026-11-30 2026-12-06',seconds=4.5,since=checkpoint)
                 after=shot('updated-popup'); assert before!=after
                 click(905,94); click(537,391); marker('popup 2026-12-04 11')

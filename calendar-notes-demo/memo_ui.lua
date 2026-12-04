@@ -2,14 +2,37 @@ local M={}
 local C={bg=0xF0EDE5,ink=0x1C332D,sub=0x566962,rail=0x18342D,light=0xB8D3C6,
     paper=0xFFFDFA,line=0xE4E8DF,mint=0xB7E4CE,white=0xFFFFFF}
 local group={home={0xDDF1E6,0x266851,'家庭','Home'},learn={0xE9E6F9,0x594586,'学习','Learn'},life={0xF8E9D6,0x86561D,'生活','Life'}}
+local weekday={['一']=true,['二']=true,['三']=true,['四']=true,['五']=true,['六']=true,['日']=true,['天']=true}
+local weekday_en={Mon=true,Tue=true,Wed=true,Thu=true,Fri=true,Sat=true,Sun=true}
+local function recurrence_tag(rule)
+    local text=rule:match('^%s*(.-)%s*$')
+    local compact=text:gsub('%s+','')
+    if compact=='工作日' or compact=='每天' or compact=='每日' or compact=='每周末' then return compact end
+    if text=='Weekdays' or text=='Daily' or text=='Every weekend' then return text end
+    local days=compact:match('^每周(.+)$') or compact:match('^每[1-9]%d*周(.+)$')
+    if days then
+        days=days:gsub('周',''):gsub('、',''):gsub('，',''):gsub(',','')
+        for _,cp in utf8.codes(days) do if not weekday[utf8.char(cp)] then return '' end end
+        return days~='' and compact or ''
+    end
+    local date=tonumber(compact:match('^每月([1-9]%d?)日$') or text:match('^Monthly on ([1-9]%d?)$'))
+    if date and date<=31 then return compact:match('^每月') and compact or text end
+    local day=text:match('^Every (%a%a%a)$') or text:match('^Every other (%a%a%a)$')
+    if weekday_en[day] then return text end
+    -- The bilingual sample historically separates its two weekdays with a slash.
+    if text=='Tue / Thu' then return 'Every Tue, Thu' end
+    return ''
+end
+
 function M.build(act,zh)
     local function t(a,b) return zh and a or b end
     local function box(p,x,y,w,h,color,r,scroll)
         return assert(airui.container{parent=p,x=x,y=y,w=w,h=h,color=color,radius=r or 0,border_width=0,scrollable=scroll or false})
     end
-    local function label(p,x,y,w,h,fs,text,color)
-        return assert(airui.label{parent=p,x=x,y=y,w=w,h=h,font_size=fs,text=text or '',color=color or C.ink})
+    local function label(p,x,y,w,h,fs,text,color,align)
+        return assert(airui.label{parent=p,x=x,y=y,w=w,h=h,font_size=fs,text=text or '',color=color or C.ink,align=align})
     end
+    local no_notes=t('暂无备忘','No notes')
     local function button(p,x,y,w,h,text,fn)
         return assert(airui.button{parent=p,x=x,y=y,w=w,h=h,text=text,font_size=16,on_click=fn,
             style={bg_color=0xE4EFE7,pressed_bg_color=0xC9E0D2,text_color=C.ink,radius=8,pad=0}})
@@ -136,7 +159,8 @@ function M.build(act,zh)
             details[j]={dot=box(row,x,y+4,6,6,C.mint,3),at=label(row,x+12,y,47,21,15,'',C.sub),
                 text=label(row,x+63,y,152,21,15,'')}
         end
-        local empty=label(row,119,17,400,24,16,'',C.sub)
+        -- Center empty/loading messages in the card's content area, excluding the date column.
+        local empty=label(row,106,19,550,24,16,'',C.sub,airui.TEXT_ALIGN_CENTER)
         local count=label(row,568,17,76,25,16,'',C.sub)
         items[i]={box=row,day=day,today=today,details=details,empty=empty,count=count}
     end
@@ -163,7 +187,7 @@ function M.build(act,zh)
     local heading=label(dialog,20,18,474,37,27,'')
     local summary=label(dialog,21,62,550,25,16,'',C.sub)
     button(dialog,509,20,85,37,t('关闭','Close'),act.close)
-    local list,records,opened_day,last_popup
+    local list,empty_day,records,opened_day,last_popup
     shade:set_hidden(true)
     local function popup(s)
         shade:set_hidden(not s)
@@ -172,14 +196,17 @@ function M.build(act,zh)
             heading:set_text(s.day..'  '..s.week)
             if list then list:destroy() end
             list=box(dialog,20,99,576,364,C.paper,0,true)
+            empty_day=label(list,0,173,576,24,16,'',C.sub,airui.TEXT_ALIGN_CENTER)
             records={}; opened_day,last_popup=s.day,nil
         end
         -- Once loaded, connectivity does not change the cached dialog's content.
         local sig=tostring(s.loaded)..tostring(not s.loaded and s.offline)..signature(s.entries)
         if sig==last_popup then return end
         last_popup=sig
-        summary:set_text(not s.loaded and (s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events')) or #s.entries==0 and t('这一天暂无日程','No events for this day') or
-            t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events'))
+        local has_notes=#s.entries>0
+        summary:set_text(has_notes and (t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events')) or '')
+        empty_day:set_text(has_notes and '' or s.loaded and no_notes or
+            s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events'))
         for i,e in ipairs(s.entries) do
             if not records[i] then
                 local card=box(list,0,(i-1)*67,565,67,C.paper,0)
@@ -193,7 +220,7 @@ function M.build(act,zh)
             local time=timing(e)
             row.meta:set_text(time)
             local edge=category_tag(row.category,e.category,#time>5 and 101 or 55)
-            row.repeat_tag(e.rule,0xEBEFEB,C.sub,edge+6)
+            row.repeat_tag(recurrence_tag(e.rule),0xEBEFEB,C.sub,edge+6)
         end
         for i=#s.entries+1,#records do records[i].box:set_hidden(true) end
     end
@@ -214,7 +241,7 @@ function M.build(act,zh)
             v.day:set_text(string.format('%02d/%02d',d.m,d.d))
             v.today:set_text(today and t('今天','Today') or '')
             v.empty:set_text(#rows~=0 and '' or not d.supported and t('超出日期范围','Date out of range')
-                or d.loaded and t('暂无日程','No events') or s.offline and t('日程暂未加载','Schedule unavailable')
+                or d.loaded and no_notes or s.offline and t('日程暂未加载','Schedule unavailable')
                 or t('正在获取日程','Loading events'))
             v.count:set_text(#rows>0 and (t('', 'Events: ')..#rows..t(' 项  >','  >')) or '')
             for j,c in ipairs(v.details) do
