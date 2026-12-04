@@ -20,15 +20,16 @@ function M.build(act,zh)
     local clock=label(left,15,40,248,67,52,'',C.white)
     local current=label(left,18,110,254,27,17,'',C.light)
     box(left,17,149,252,1,0x48645A)
-    label(left,17,164,252,33,25,t('今日日程','Today’s agenda'),C.white)
-    local count=label(left,18,203,251,25,16,'',C.light)
+    local today_title=label(left,17,164,252,33,25,'',C.white)
     local function clip(text,n)
         local stop=utf8.offset(text,n+1)
         return stop and text:sub(1,stop-1)..'…' or text
     end
+    local function start_time(e)
+        return e.at=='' and t('到家后','On arrival') or e.at
+    end
     local function timing(e)
-        if e.at=='' then return t('到家后','On arrival') end
-        return e.end_at and e.end_at~='' and e.at..'–'..e.end_at or e.at
+        return e.at~='' and e.end_at and e.end_at~='' and e.at..'–'..e.end_at or start_time(e)
     end
     local function signature(rows)
         local parts={}
@@ -41,7 +42,7 @@ function M.build(act,zh)
     local function today_list(s)
         if s.today~=last_day then
             if agenda then agenda:destroy() end
-            agenda=box(left,17,231,252,302,C.rail,0,true)
+            agenda=box(left,17,207,252,338,C.rail,0,true)
             heads,cards={},{}
             for i=1,3 do
                 local h=box(agenda,0,0,244,36,0x25463C,7)
@@ -67,12 +68,16 @@ function M.build(act,zh)
                     n=n+1
                     if not cards[n] then
                         local c=box(agenda,0,y,244,53,0x244139,7)
-                        cards[n]={box=c,meta=label(c,10,5,225,20,14,'',C.light),
+                        local badge=box(c,182,5,53,20,C.mint,7)
+                        cards[n]={box=c,meta=label(c,10,5,164,20,14,'',C.light),
+                            badge=badge,tag=label(badge,8,1,44,19,13,''),
                             text=label(c,10,25,225,27,18,'',C.white)}
                     end
                     local c=cards[n]
                     c.box:set_hidden(false); c.box:set_pos(0,y)
-                    c.meta:set_text(timing(e)); c.text:set_text(clip(e.text,12))
+                    c.meta:set_text(start_time(e)); c.text:set_text(clip(e.text,12))
+                    local g=group[e.category]
+                    c.badge:set_color(g[1]); c.tag:set_text(t(g[3],g[4]))
                     y=y+57
                 end
             end
@@ -81,7 +86,7 @@ function M.build(act,zh)
     end
 
     local right=box(root,316,16,692,568,C.paper,19)
-    label(right,19,13,260,43,30,t('一周日程','Weekly schedule'))
+    label(right,19,13,260,43,30,t('一周备忘','Weekly notes'))
     local range=label(right,20,60,458,31,21,'',C.ink)
     local connection=label(right,478,62,190,28,15,'',C.sub)
     button(right,362,20,70,35,t('上周','Prev wk'),function() act.week(-1) end)
@@ -94,16 +99,17 @@ function M.build(act,zh)
         local row=box(right,18,102+(i-1)*64,656,58,C.paper,8)
         row:set_on_click(function() if week[i] then act.day(week[i]) end end)
         local day=label(row,12,7,87,25,20,'')
-        label(row,12,33,59,21,14,name,i>=6 and 0x86561D or C.sub)
-        local today=label(row,69,33,47,21,14,'',0x237048)
-        box(row,124,10,1,38,C.line)
+        label(row,12,33,54,21,14,name,i>=6 and 0x86561D or C.sub)
+        local today=label(row,61,33,42,21,14,'',0x237048)
+        box(row,105,10,1,38,C.line)
         local details={}
-        for j=1,2 do
-            local y=4+(j-1)*25
-            details[j]={dot=box(row,140,y+10,6,6,C.mint,3),at=label(row,155,y+1,99,23,14,'',C.sub),
-                text=label(row,256,y,292,24,16,'')}
+        for j=1,4 do
+            local x=119+((j-1)%2)*222
+            local y=6+((j-1)//2)*23
+            details[j]={dot=box(row,x,y+4,6,6,C.mint,3),at=label(row,x+12,y,47,21,15,'',C.sub),
+                text=label(row,x+63,y,152,21,15,'')}
         end
-        local empty=label(row,140,17,400,24,16,'',C.sub)
+        local empty=label(row,119,17,400,24,16,'',C.sub)
         local count=label(row,568,17,76,25,16,'',C.sub)
         items[i]={box=row,day=day,today=today,details=details,empty=empty,count=count}
     end
@@ -112,8 +118,8 @@ function M.build(act,zh)
     label(guide,24,21,720,51,34,t('日程屏使用说明','Calendar guide'))
     button(guide,849,27,118,38,t('返回日历','Back'),act.guide)
     local steps={
-        {t('01  今日日程','01  Today’s agenda'),t('点分组标题展开或收起，列表内可上下滑动。','Tap a group to expand or collapse it; swipe to scroll.')},
-        {t('02  一周日程','02  Weekly schedule'),t('点「上周」或「下周」浏览，点「本周」回到当前周。','Browse using Prev wk or Next wk, or return with This wk.')},
+        {t('01  今日备忘','01  Today’s notes'),t('点分组标题展开或收起，列表内可上下滑动。','Tap a group to expand or collapse it; swipe to scroll.')},
+        {t('02  一周备忘','02  Weekly notes'),t('点「上周」或「下周」浏览，点「本周」回到当前周。','Browse using Prev wk or Next wk, or return with This wk.')},
         {t('03  日程明细','03  Day events'),t('点日期查看当天完整清单，左侧仍显示今天。','Tap a date to open its full list; the left panel stays on today.')},
         {t('04  数据来源','04  Schedule service'),t('日程由电脑端服务提供；服务断开时保留已加载数据。','The computer serves events. Loaded schedules stay visible if it goes offline.')}
     }
@@ -165,8 +171,7 @@ function M.build(act,zh)
         popup(s.modal)
         range:set_text(s.range)
         connection:set_text(s.offline and t('服务未连接','Service unavailable') or '')
-        count:set_text(s.today_loaded and (t('当日安排  ','Day agenda  ')..s.count..t(' 项',' events'))
-            or s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events'))
+        today_title:set_text(t('今日备忘','Today’s notes')..(s.today_loaded and ('  '..s.count..t(' 项',' items')) or ''))
         today_list(s)
         week=s.week
         for i,v in ipairs(items) do
@@ -183,8 +188,8 @@ function M.build(act,zh)
             for j,c in ipairs(v.details) do
                 local e=rows[j]
                 c.dot:set_hidden(not e)
-                c.at:set_text(e and timing(e) or '')
-                c.text:set_text(e and clip(e.text,17) or '')
+                c.at:set_text(e and start_time(e) or '')
+                c.text:set_text(e and clip(e.text,9) or '')
                 if e then c.dot:set_color(group[e.category][2]) end
             end
         end

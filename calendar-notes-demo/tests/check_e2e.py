@@ -90,6 +90,8 @@ def run(app, out):
                 srv=start()
                 marker('feed recovered')
                 shot('calendar-week')
+                click(147,394); marker('group 2 true')
+                shot('calendar-category-tags')
                 click(537,391); marker('popup 2026-12-04 10')
                 before=shot('calendar-popup')
                 assert rpc('pointer',type='down',button='left',x=692,y=499)['ok']
