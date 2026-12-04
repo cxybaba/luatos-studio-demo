@@ -1,6 +1,7 @@
 local M={}
 local C={bg=0xF0EDE5,ink=0x1C332D,sub=0x566962,rail=0x18342D,light=0xB8D3C6,
     paper=0xFFFDFA,line=0xE4E8DF,mint=0xB7E4CE,white=0xFFFFFF}
+local NOTE_TITLE_SIZE=15
 local group={home={0xDDF1E6,0x266851,'家庭','Home'},learn={0xE9E6F9,0x594586,'学习','Learn'},life={0xF8E9D6,0x86561D,'生活','Life'}}
 local weekday={['一']=true,['二']=true,['三']=true,['四']=true,['五']=true,['六']=true,['日']=true,['天']=true}
 local weekday_en={Mon=true,Tue=true,Wed=true,Thu=true,Fri=true,Sat=true,Sun=true}
@@ -125,7 +126,7 @@ function M.build(act,zh)
                     if not cards[n] then
                         local c=box(agenda,0,y,244,53,0x244139,7)
                         cards[n]={box=c,meta=label(c,10,5,164,20,14,'',C.light),tag=tag(c,5),
-                            text=label(c,10,25,225,27,18,'',C.white)}
+                            text=label(c,10,25,225,27,NOTE_TITLE_SIZE,'',C.white)}
                     end
                     local c=cards[n]
                     c.box:set_hidden(false); c.box:set_pos(0,y)
@@ -160,7 +161,7 @@ function M.build(act,zh)
             local x=119+((j-1)%2)*222
             local y=6+((j-1)//2)*23
             details[j]={dot=box(row,x,y+4,6,6,C.mint,3),at=label(row,x+12,y,47,21,15,'',C.sub),
-                text=label(row,x+63,y,152,21,15,'')}
+                text=label(row,x+63,y,152,21,NOTE_TITLE_SIZE,'')}
         end
         -- Center empty/loading messages in the card's content area, excluding the date column.
         local empty=label(row,106,19,550,24,16,'',C.sub,airui.TEXT_ALIGN_CENTER)
