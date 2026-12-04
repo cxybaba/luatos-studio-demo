@@ -1,6 +1,20 @@
 # 客厅日程屏
 
-电脑运行 **Python 3.9+ HTTP 服务 + SQLite**，LuatOS 只读取 HTTP JSON 并显示。左侧始终显示北京时间及今天，右侧按周浏览和点日期查看明细。Lua 不包含 SQL，不建库，也不生成样例。
+客厅日程屏在支持 AirUI 的 LuatOS Studio 模拟器中运行，画面分辨率为 1024 × 600。电脑运行 **Python 3.9+ HTTP 服务 + SQLite**，LuatOS 只读取 HTTP JSON 并显示。Lua 不包含 SQL，不建库，也不生成样例。
+
+## 功能与演示
+
+左栏固定显示北京时间与当天日程，按「进行中、待开启、已完结」分组，点击标题可展开或收起。右栏从周一到周日每天一行，可切换周次或返回本周。每行最多预览两项，点击日期可查看按时间排列的完整清单。两侧列表可独立上下滑动。
+
+**示例日程均为虚构，截图使用固定的演示时间。**
+
+| 一周日程和今日安排 | 点击日期，右侧弹出日程列表 |
+| --- | --- |
+| [![一周日程和当天的虚构安排](./run-demo-assets/calendar-week.png)](./run-demo-assets/calendar-week.png) | [![右侧日程弹窗与保持不变的今日清单](./run-demo-assets/calendar-popup.png)](./run-demo-assets/calendar-popup.png) |
+| **跨年周** | **使用说明** |
+| [![浏览跨年一周，左栏仍显示今天](./run-demo-assets/calendar-cross-year.png)](./run-demo-assets/calendar-cross-year.png) | [![演示屏的使用说明](./run-demo-assets/calendar-guide.png)](./run-demo-assets/calendar-guide.png) |
+
+[查看日期弹窗滑动到列表底部的截图](./run-demo-assets/calendar-popup-scroll.png)。
 
 ## 交互流程
 
