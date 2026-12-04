@@ -6,11 +6,11 @@
 
 左栏「今日备忘」顶部按时、分、秒显示北京时间，秒数每秒更新，日程分组仍按分钟判断。标题旁显示当天日程总项数。列表按「进行中、待开启、已完结」分组，点击标题可展开或收起；每项显示紧凑、居中的分类标签。右栏「一周备忘」从周一到周日每天一张卡，可切换周次或返回本周。每天最多用两列预览四项，右侧保留总项数。两栏预览均只显示开始时间，点击日期可查看含结束时间（如有）的完整清单。明细复用左栏分类标签；「工作日」「每周二、四」等明确的重复规则显示为浅灰标签，「这周」等相对时间不作为标签。当天确实没有数据时，卡片和明细内容区居中显示「暂无备忘」；加载中和断网提示保持独立。今日备忘和日期明细各自支持上下滑动。
 
-**示例日程均为虚构，截图使用固定的演示时间。**
+**以下为 LuatOS Studio 本机模拟器的 1024 × 600 实拍。** 截图使用虚构日程和固定的北京时间 `2026-12-04 12:25:00`，不读取本机日程库。
 
-| 一周备忘和今日备忘 | 点击日期，右侧弹出备忘明细 |
+| 一周备忘和今日备忘（含时分秒） | 日期明细（60 字标题完整换行） |
 | --- | --- |
-| [![一周日程和当天的虚构安排](./run-demo-assets/calendar-week.png)](./run-demo-assets/calendar-week.png) | [![右侧日程弹窗与保持不变的今日清单](./run-demo-assets/calendar-popup.png)](./run-demo-assets/calendar-popup.png) |
+| [![显示同字号时分秒的今日备忘和周览](./run-demo-assets/calendar-week.png)](./run-demo-assets/calendar-week.png) | [![右侧日程明细展示分类、重复标签和完整的 60 字标题](./run-demo-assets/calendar-popup.png)](./run-demo-assets/calendar-popup.png) |
 | **跨年周** | **使用说明** |
 | [![浏览跨年一周，左栏仍显示今天](./run-demo-assets/calendar-cross-year.png)](./run-demo-assets/calendar-cross-year.png) | [![演示屏的使用说明](./run-demo-assets/calendar-guide.png)](./run-demo-assets/calendar-guide.png) |
 
@@ -108,4 +108,4 @@ python3 agenda_server.py delete 328
 
 ## 验证
 
-`tests/check_e2e.py --simulator <luatos-lua 绝对路径> --out <未存在的隔离目录>` 会拉起真实 Python 服务和本机原生模拟器，用固定日期复测。联调使用本机回环地址，未验证用户家庭网络或实体屏。
+`tests/check_e2e.py --simulator <luatos-lua 绝对路径> --out <未存在的隔离目录>` 会拉起真实 Python 服务和本机原生模拟器，用固定日期复测。上方 5 张演示图来自测试输出中与 `run-demo-assets/` 同名的 PNG。联调使用本机回环地址，未验证用户家庭网络或实体屏。

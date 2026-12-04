@@ -38,6 +38,13 @@ def run(app, out):
     def run_cli(*args):
         return subprocess.check_output(cli+list(args),text=True,env=env,cwd=out).strip()
     assert run_cli('init','--demo','--anchor','2026-12-04') == '327 events inserted'
+    # Include the supported 60-character boundary in the published demo screenshots.
+    demo_day = '2026-12-04'
+    desk = next(e for e in json.loads(run_cli('list','--from',demo_day,'--to',demo_day)) if e['start_at']=='10:40')
+    desk_title = '整理书桌时先把课本和练习册按科目分类再把用过的文具放回收纳盒最后擦干净桌面并提前准备好明天上课需要用到的资料和随身物品。'
+    assert len(desk_title)==60
+    run_cli('update',str(desk['id']),'--day',demo_day,'--start',desk['start_at'],'--end',desk['end_at'],
+            '--title',desk_title,'--category',desk['category'])
     for name in ('main.lua','memo_feed.lua','memo_scene.lua','memo_ui.lua'):
         text = (source/name).read_text()
         if name=='memo_feed.lua':
@@ -105,7 +112,17 @@ def run(app, out):
                     time.sleep(.05)
                 assert rpc('pointer',type='up',button='left',x=692,y=287)['ok']
                 assert shot('calendar-popup-scroll')!=before
-                click(905,94); click(537,391)
+                click(905,94)
+                # Capture the README views before the live-edit checks alter the demo rows.
+                for first,last in [('2026-12-07','2026-12-13'),('2026-12-14','2026-12-20'),
+                                   ('2026-12-21','2026-12-27'),('2026-12-28','2027-01-03')]:
+                    checkpoint=len(logs())
+                    click(790,53); marker(f'synced {first} {last}',seconds=1.5,since=checkpoint)
+                shot('calendar-cross-year')
+                checkpoint=len(logs())
+                click(864,53); marker('synced 2026-11-30 2026-12-06',seconds=1.5,since=checkpoint)
+                click(951,53); marker('guide true'); shot('calendar-guide'); click(924,60)
+                click(537,391)
                 first = json.loads(run_cli('list','--from','2026-12-04','--to','2026-12-04'))[0]
                 checkpoint=len(logs())
                 exact_ten='这条标题刚好是十个字'
@@ -141,13 +158,8 @@ def run(app, out):
                 assert 'week 2026-11-30' not in logs()[checkpoint:]
                 click(537,147); marker(f'popup 2026-12-07 {dec7+1} today 2026-12-04')
                 click(905,94)
-                for first,last in [('2026-12-14','2026-12-20'),('2026-12-21','2026-12-27'),('2026-12-28','2027-01-03')]:
-                    checkpoint=len(logs())
-                    click(790,53); marker(f'synced {first} {last}',seconds=1.5,since=checkpoint)
-                shot('calendar-cross-year')
                 checkpoint=len(logs())
                 click(864,53); marker('synced 2026-11-30 2026-12-06',seconds=1.5,since=checkpoint)
-                click(951,53); marker('guide true'); shot('calendar-guide'); click(924,60)
                 click(537,391); shot('before-outage')
                 stop(srv)
                 def outage_count():
