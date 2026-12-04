@@ -25,6 +25,36 @@ function M.build(act,zh)
         local stop=utf8.offset(text,n+1)
         return stop and text:sub(1,stop-1)..'…' or text
     end
+    local function tag(p,y)
+        local chip,last,left
+        return function(text,bg,fg,edge,right)
+            if text=='' then
+                if chip then chip:set_hidden(true) end
+                return
+            end
+            text=clip(text,29)
+            local w=8 -- four pixels of horizontal padding on each side
+            for _,cp in utf8.codes(text) do
+                w=w+(cp>=128 and 13 or cp==32 and 4 or (cp==77 or cp==87) and 13 or 9)
+            end
+            local x=right and edge-w or edge
+            if text~=last then
+                if chip then chip:destroy() end
+                chip=box(p,x,y,w,18,bg,5)
+                assert(airui.label{parent=chip,x=0,y=2,w=w,h=16,font_size=13,
+                    text=text,color=fg,align=airui.TEXT_ALIGN_CENTER})
+                last,left=text,x
+            else
+                chip:set_hidden(false)
+                if x~=left then chip:set_pos(x,y); left=x end
+            end
+            return x+w
+        end
+    end
+    local function category_tag(draw,category,edge,right)
+        local g=group[category]
+        return draw(t(g[3],g[4]),g[1],g[2],edge,right)
+    end
     local function start_time(e)
         return e.at=='' and t('到家后','On arrival') or e.at
     end
@@ -68,16 +98,13 @@ function M.build(act,zh)
                     n=n+1
                     if not cards[n] then
                         local c=box(agenda,0,y,244,53,0x244139,7)
-                        local badge=box(c,182,5,53,20,C.mint,7)
-                        cards[n]={box=c,meta=label(c,10,5,164,20,14,'',C.light),
-                            badge=badge,tag=label(badge,8,1,44,19,13,''),
+                        cards[n]={box=c,meta=label(c,10,5,164,20,14,'',C.light),tag=tag(c,5),
                             text=label(c,10,25,225,27,18,'',C.white)}
                     end
                     local c=cards[n]
                     c.box:set_hidden(false); c.box:set_pos(0,y)
                     c.meta:set_text(start_time(e)); c.text:set_text(clip(e.text,12))
-                    local g=group[e.category]
-                    c.badge:set_color(g[1]); c.tag:set_text(t(g[3],g[4]))
+                    category_tag(c.tag,e.category,235,true)
                     y=y+57
                 end
             end
@@ -141,13 +168,14 @@ function M.build(act,zh)
     local function popup(s)
         shade:set_hidden(not s)
         if not s then opened_day=nil; return end
-        heading:set_text(s.day..'  '..s.week)
         if s.day~=opened_day then
+            heading:set_text(s.day..'  '..s.week)
             if list then list:destroy() end
             list=box(dialog,20,99,576,364,C.paper,0,true)
             records={}; opened_day,last_popup=s.day,nil
         end
-        local sig=tostring(s.loaded)..tostring(s.offline)..signature(s.entries)
+        -- Once loaded, connectivity does not change the cached dialog's content.
+        local sig=tostring(s.loaded)..tostring(not s.loaded and s.offline)..signature(s.entries)
         if sig==last_popup then return end
         last_popup=sig
         summary:set_text(not s.loaded and (s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events')) or #s.entries==0 and t('这一天暂无日程','No events for this day') or
@@ -156,12 +184,16 @@ function M.build(act,zh)
             if not records[i] then
                 local card=box(list,0,(i-1)*67,565,67,C.paper,0)
                 box(card,0,66,565,1,C.line)
-                records[i]={box=card,meta=label(card,9,5,546,22,15,'',C.sub),
+                records[i]={box=card,meta=label(card,9,5,91,22,15,'',C.sub),
+                    category=tag(card,5),repeat_tag=tag(card,5),
                     text=label(card,9,28,546,38,18,'')}
             end
-            local row=records[i]; local g=group[e.category]
+            local row=records[i]
             row.box:set_hidden(false); row.text:set_text(e.text)
-            row.meta:set_text(timing(e)..'  /  '..t(g[3],g[4])..(e.rule~='' and '  /  '..e.rule or ''))
+            local time=timing(e)
+            row.meta:set_text(time)
+            local edge=category_tag(row.category,e.category,#time>5 and 101 or 55)
+            row.repeat_tag(e.rule,0xEBEFEB,C.sub,edge+6)
         end
         for i=#s.entries+1,#records do records[i].box:set_hidden(true) end
     end

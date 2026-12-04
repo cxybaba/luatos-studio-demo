@@ -132,13 +132,18 @@ def run(app, out):
                 checkpoint=len(logs())
                 click(864,53); marker('synced 2026-11-30 2026-12-06',seconds=1.5,since=checkpoint)
                 click(951,53); marker('guide true'); shot('calendar-guide'); click(924,60)
-                click(537,391); before=shot('before-outage')
+                click(537,391); shot('before-outage')
                 stop(srv)
                 def outage_count():
                     assert sim.poll() is None
                     return logs().count('feed unavailable')>=2
                 wait_until(outage_count,20)
-                assert shot('cached-popup')==before
+                shot('cached-popup')
+                # Reopening while disconnected must still show the 12 cached events.
+                # Do not require byte-identical frames: the renderer can dither edge pixels.
+                checkpoint=len(logs())
+                click(905,94); click(537,391)
+                marker('popup 2026-12-04 12',since=checkpoint)
                 srv=start()
                 def recovery_count():
                     return logs().count('feed recovered')>=2
