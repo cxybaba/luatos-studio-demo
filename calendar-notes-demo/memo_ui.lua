@@ -2,10 +2,13 @@ local M={}
 local C={bg=0xF0EDE5,ink=0x1C332D,sub=0x566962,rail=0x18342D,light=0xB8D3C6,
     paper=0xFFFDFA,line=0xE4E8DF,mint=0xB7E4CE,white=0xFFFFFF}
 local NOTE_TITLE_SIZE=13
-local TAG_SIZE=NOTE_TITLE_SIZE-1
+local TAG_SIZE=11
 local TITLE_LINE_H=17
 local LEFT_TITLE_LIMIT,WEEK_TITLE_LIMIT=15,10
-local DETAIL_TITLE_W,DETAIL_TITLE_Y,DETAIL_BOTTOM=500,23,6
+local DETAIL_ROW_W,DETAIL_PAD_X=565,9
+local DETAIL_TITLE_W=DETAIL_ROW_W-2*DETAIL_PAD_X
+local DETAIL_TITLE_Y,DETAIL_BOTTOM=23,6
+local TAG_H,TAG_TEXT_Y=14,2
 
 local function clip(text,n,suffix)
     local stop=utf8.offset(text,n+1)
@@ -13,26 +16,41 @@ local function clip(text,n,suffix)
 end
 
 local function glyph_width(cp,size)
-    -- Conservative advance estimates for HzFont and the simulator's Latin fallback.
+    -- AirUI uses HzFont advances; use a conservative estimate on builds without the width API.
+    local measure=(lcd and lcd.getHzFontStrWidth) or (u8g2 and u8g2.GetHzfontWidth)
+    if measure then
+        local w=measure(utf8.char(cp),size)
+        if w and w>0 then return w end
+    end
     if cp>=128 or cp==77 or cp==87 or cp==109 or cp==119 or cp==64 or cp==37 then return size+1 end
     if cp==32 or cp==46 or cp==44 or cp==58 then return size//2 end
     return (size*3+3)//4
 end
 
-local function detail_lines(text)
+local no_line_start={}
+for _,cp in utf8.codes('，。！？；：、）】》」』') do no_line_start[cp]=true end
+
+local function detail_lines(text,advances)
     local lines={}
-    local start,width,space=1,0,nil
+    local start,width,space,prev=1,0,nil,nil
     for pos,cp in utf8.codes(text) do
-        local advance=glyph_width(cp,NOTE_TITLE_SIZE)
+        local advance=advances[cp]
+        if not advance then advance=glyph_width(cp,NOTE_TITLE_SIZE); advances[cp]=advance end
         if width+advance>DETAIL_TITLE_W then
-            -- Prefer a nearby word boundary; an unbroken word or Chinese wraps at a code point.
-            local cut=space and space.tail+advance<=DETAIL_TITLE_W//3 and space.pos or pos
-            lines[#lines+1]=text:sub(start,cut-1)
-            start,width,space=cut,cut==pos and 0 or space.tail,nil
+            local cut,carry=pos,0
+            -- Keep nearby Latin words together without leaving a large gap on the right.
+            if space and space.tail<=NOTE_TITLE_SIZE*4 then
+                cut,carry=space.pos,space.tail
+            elseif no_line_start[cp] and prev and prev.pos>start then
+                cut,carry=prev.pos,prev.advance
+            end
+            lines[#lines+1]=text:sub(start,cut-1):gsub(' +$','')
+            start,width,space=cut,carry,nil
         end
         width=width+advance
         if cp==32 then space={pos=pos+1,tail=0}
         elseif space then space.tail=space.tail+advance end
+        prev={pos=pos,advance=advance}
     end
     lines[#lines+1]=text:sub(start)
     return lines
@@ -84,6 +102,7 @@ function M.build(act,zh)
     box(left,17,149,252,1,0x48645A)
     local today_title=label(left,17,164,252,33,25,'',C.white)
     local function tag(p,y)
+        y=y+1 -- Keep the smaller chip centered on the original metadata line.
         local chip,last,left
         return function(text,bg,fg,edge,right)
             if text=='' then
@@ -91,13 +110,14 @@ function M.build(act,zh)
                 return
             end
             text=clip(text,29,'…')
-            local w=8 -- four pixels of horizontal padding on each side
+            local w=6 -- three pixels of horizontal padding on each side
             for _,cp in utf8.codes(text) do w=w+glyph_width(cp,TAG_SIZE) end
             local x=right and edge-w or edge
             if text~=last then
                 if chip then chip:destroy() end
-                chip=box(p,x,y,w,16,bg,5)
-                assert(airui.label{parent=chip,x=0,y=1,w=w,h=15,font_size=TAG_SIZE,
+                chip=box(p,x,y,w,TAG_H,bg,4)
+                -- LVGL text alignment is horizontal; offset the top-anchored glyphs vertically.
+                assert(airui.label{parent=chip,x=0,y=TAG_TEXT_Y,w=w,h=TAG_H-TAG_TEXT_Y,font_size=TAG_SIZE,
                     text=text,color=fg,align=airui.TEXT_ALIGN_CENTER})
                 last,left=text,x
             else
@@ -242,20 +262,20 @@ function M.build(act,zh)
         empty_day:set_text(has_notes and '' or s.loaded and no_notes or
             s.offline and notes_unavailable or notes_loading)
         empty_box:set_hidden(has_notes)
-        local y=0
+        local y,advances=0,{}
         for i,e in ipairs(s.entries) do
-            local lines=detail_lines(e.text)
+            local lines=detail_lines(e.text,advances)
             local text_h=#lines*TITLE_LINE_H
             local h=DETAIL_TITLE_Y+text_h+DETAIL_BOTTOM
             local row=records[i]
             -- AirUI's public container API sizes at construction. Rebuild only resized rows.
             if not row or row.h~=h then
                 if row then row.box:destroy() end
-                local card=box(list,0,y,565,h,C.paper,0)
-                box(card,0,h-1,565,1,C.line)
-                row={box=card,h=h,meta=label(card,9,5,91,18,15,'',C.sub),
+                local card=box(list,0,y,DETAIL_ROW_W,h,C.paper,0)
+                box(card,0,h-1,DETAIL_ROW_W,1,C.line)
+                row={box=card,h=h,meta=label(card,DETAIL_PAD_X,5,91,18,15,'',C.sub),
                     category=tag(card,5),repeat_tag=tag(card,5),
-                    text=label(card,9,DETAIL_TITLE_Y,DETAIL_TITLE_W,text_h,NOTE_TITLE_SIZE,'')}
+                    text=label(card,DETAIL_PAD_X,DETAIL_TITLE_Y,DETAIL_TITLE_W,text_h,NOTE_TITLE_SIZE,'')}
                 records[i]=row
             end
             row.box:set_hidden(false); row.box:set_pos(0,y)

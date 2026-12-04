@@ -13,21 +13,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS agenda_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS agenda_events (
+TITLE_MAX = 60
+LABEL_MAX = 40
+SCHEMA_VERSION = '2'
+EVENTS_TABLE = f"""
+CREATE TABLE IF NOT EXISTS {{table}} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   day TEXT NOT NULL CHECK(day GLOB '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(day,'+0 days') IS day),
   start_at TEXT NOT NULL CHECK(start_at GLOB '[0-2][0-9]:[0-5][0-9]' AND start_at<'24:00'),
   end_at TEXT CHECK(end_at IS NULL OR (end_at GLOB '[0-2][0-9]:[0-5][0-9]' AND end_at<'24:00' AND end_at>start_at)),
-  title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 40),
+  title TEXT NOT NULL CHECK(length(trim(title))>=1 AND length(title)<={TITLE_MAX}),
   category TEXT NOT NULL CHECK(category IN ('home','learn','life')),
-  repeat_label TEXT NOT NULL DEFAULT '' CHECK(length(repeat_label)<=40),
+  repeat_label TEXT NOT NULL DEFAULT '' CHECK(length(repeat_label)<={LABEL_MAX}),
   title_en TEXT,
   repeat_en TEXT
 );
-CREATE INDEX IF NOT EXISTS agenda_by_day_time ON agenda_events(day,start_at,id);
 """
+EVENTS_INDEX = 'CREATE INDEX IF NOT EXISTS agenda_by_day_time ON agenda_events(day,start_at,id)'
+SCHEMA = ('CREATE TABLE IF NOT EXISTS agenda_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);'
+          + EVENTS_TABLE.format(table='agenda_events') + EVENTS_INDEX + ';')
 FIELDS = 'day,start_at,end_at,title,category,repeat_label,title_en,repeat_en'
 INSERT = f'INSERT INTO agenda_events({FIELDS}) VALUES (?,?,?,?,?,?,?,?)'
 LIMIT_PER_DAY = 32
@@ -66,9 +70,10 @@ def event_values(args):
     if not re.fullmatch(time_re, args.start) or (args.end is not None and
             (not re.fullmatch(time_re, args.end) or args.end <= args.start)):
         raise ValueError('use HH:MM with end later than start')
-    for v, minlen in ((args.title, 1), (args.repeat_label, 0)):
-        if not minlen <= len(v.strip()) <= 40 or len(v) > 40 or re.search(r'[\x00-\x1f\x7f]', v):
-            raise ValueError('title/label must be printable and at most 40 characters')
+    for field, value, minimum, maximum in (('title', args.title, 1, TITLE_MAX),
+                                           ('repeat label', args.repeat_label, 0, LABEL_MAX)):
+        if len(value.strip()) < minimum or len(value) > maximum or re.search(r'[\x00-\x1f\x7f]', value):
+            raise ValueError(f'{field} must be printable and {minimum}–{maximum} characters')
     return args.day, args.start, args.end, args.title, args.category, args.repeat_label, None, None
 
 
@@ -106,10 +111,46 @@ def samples(anchor):
             yield d.isoformat(),start,end,title,category,rule,en,rule_en
 
 
-def check_schema(db):
+def schema_version(db):
     row = db.execute("SELECT value FROM agenda_meta WHERE key='schema_version'").fetchone()
-    if row is None or row[0] != '1':
-        raise ValueError('database not initialized or schema version unsupported')
+    return row[0] if row else None
+
+
+def check_schema(db):
+    if schema_version(db) != SCHEMA_VERSION:
+        raise ValueError('expected schema version 2; run migrate for an existing version-1 database')
+
+
+def migrate_schema(db):
+    """Widen the title constraint in the caller's transaction without renumbering events."""
+    if not db.in_transaction:
+        raise ValueError('migration requires a write transaction')
+    version = schema_version(db)
+    if version == SCHEMA_VERSION:
+        return False
+    if version != '1':
+        raise ValueError('only schema version 1 can be migrated')
+    attached = {tuple(row) for row in db.execute(
+        "SELECT type,name FROM sqlite_master WHERE tbl_name='agenda_events' AND type IN ('index','trigger')")}
+    if attached - {('index', 'agenda_by_day_time')}:
+        raise ValueError('migration would remove a custom index or trigger')
+    seq = db.execute("SELECT seq FROM sqlite_sequence WHERE name='agenda_events'").fetchone()
+    db.execute(EVENTS_TABLE.replace('IF NOT EXISTS ', '').format(table='agenda_events_v2'))
+    db.execute(f'INSERT INTO agenda_events_v2(id,{FIELDS}) SELECT id,{FIELDS} FROM agenda_events')
+    db.execute('DROP TABLE agenda_events')
+    db.execute('ALTER TABLE agenda_events_v2 RENAME TO agenda_events')
+    db.execute(EVENTS_INDEX)
+    if seq is not None:
+        db.execute("DELETE FROM sqlite_sequence WHERE name='agenda_events'")
+        db.execute("INSERT INTO sqlite_sequence(name,seq) VALUES ('agenda_events',?)", (seq[0],))
+    db.execute("UPDATE agenda_meta SET value=? WHERE key='schema_version'", (SCHEMA_VERSION,))
+    return True
+
+
+def migrate(path):
+    with db_open(path, 'rw') as db:
+        db.execute('BEGIN IMMEDIATE')
+        return migrate_schema(db)
 
 
 def init(path, anchor):
@@ -124,7 +165,7 @@ def init(path, anchor):
             raise ValueError('unversioned database contains existing data')
         rows = list(samples(anchor)) if anchor else []
         db.executemany(INSERT, rows)
-        db.execute("INSERT INTO agenda_meta VALUES ('schema_version','1')")
+        db.execute("INSERT INTO agenda_meta VALUES ('schema_version',?)", (SCHEMA_VERSION,))
         return len(rows)
 
 
@@ -220,6 +261,7 @@ def main():
                         help='calendar database (default: calendar.db next to this script)')
     sub = parser.add_subparsers(dest='command',required=True)
     p = sub.add_parser('init'); p.add_argument('--demo',action='store_true'); p.add_argument('--anchor',type=day_key)
+    sub.add_parser('migrate',help='upgrade an existing version-1 database without reseeding')
     p = sub.add_parser('serve'); p.add_argument('--bind',default='127.0.0.1'); p.add_argument('--port',default=8765,type=int)
     p = sub.add_parser('list'); p.add_argument('--from',dest='first',required=True); p.add_argument('--to',dest='last',required=True)
     p = sub.add_parser('delete'); p.add_argument('id',type=int)
@@ -234,6 +276,8 @@ def main():
             if args.anchor and not args.demo: raise ValueError('--anchor requires --demo')
             today = datetime.now(timezone(timedelta(hours=8))).date()
             print(f'{init(args.db,(args.anchor or today) if args.demo else None)} events inserted')
+        elif args.command == 'migrate':
+            print('migrated to schema 2' if migrate(args.db) else 'schema 2 already current')
         elif args.command == 'serve':
             token = os.environ.get('AGENDA_READ_TOKEN','')
             if token and not re.fullmatch(r'[A-Za-z0-9_~.\-+/=]{16,256}',token):

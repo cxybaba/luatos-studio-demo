@@ -78,7 +78,9 @@ python3 agenda_server.py serve
 
 把 `main.lua`、`memo_feed.lua`、`memo_scene.lua`、`memo_ui.lua` 导入 Studio，并通过 **Studio 助手的本机模拟器**运行（Air8607、1024×600）。默认 URL 是 `http://127.0.0.1:8765`，对应运行模拟器的电脑。仅浏览云端源码不会启动电脑上的 Python 服务。
 
-电脑侧 CLI 支持增删改查，操作后不必重启服务或屏幕。例如将日期换成屏幕正在浏览的日期：
+标题最多 60 个 Unicode 字符，重复标签仍最多 40 个。版本 1 的 SQLite 库用 `python3 agenda_server.py migrate` 原地升级（自定义路径时沿用原 `--db`）；迁移在单个事务中保留记录、ID 和编号序列，不会重新播种。升级后请重启服务和使用新版 `memo_feed.lua` 的模拟器，再写入长标题。
+
+电脑侧 CLI 支持增删改查，日常数据修改后不必重启服务或屏幕。例如将日期换成屏幕正在浏览的日期：
 
 ```sh
 python3 agenda_server.py create --day 2026-12-04 --start 19:00 --title '联调日程'

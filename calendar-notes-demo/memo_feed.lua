@@ -11,10 +11,11 @@ local function clock(s)
     local h,m=s:match('^(%d%d):(%d%d)$')
     return h and tonumber(h)<24 and tonumber(m)<60
 end
-local function text(s,min)
-    if type(s)~='string' or #s>160 or s:find('[%z\1-\31\127]') then return false end
+local TITLE_MAX,LABEL_MAX=60,40
+local function text(s,min,max)
+    if type(s)~='string' or #s>4*max or s:find('[%z\1-\31\127]') then return false end
     local n=utf8.len(s)
-    return n and n>=min and n<=40
+    return n and n>=min and n<=max
 end
 function M.fetch(first,last,days,zh)
     if not (http and json and socket) then return nil,'missing network API' end
@@ -36,8 +37,9 @@ function M.fetch(first,last,days,zh)
         if type(i)~='number' or i%1~=0 or i<1 or i>n or type(e)~='table' or
           type(e.day)~='string' or not by_day[e.day] or not clock(e.start_at) or
           (e.end_at~=nil and (not clock(e.end_at) or e.end_at<=e.start_at)) or
-          not categories[e.category] or not text(e.title,1) or not text(e.repeat_label,0) or
-          (e.title_en~=nil and not text(e.title_en,1)) or (e.repeat_en~=nil and not text(e.repeat_en,0)) then
+          not categories[e.category] or not text(e.title,1,TITLE_MAX) or not text(e.repeat_label,0,LABEL_MAX) or
+          (e.title_en~=nil and not text(e.title_en,1,TITLE_MAX)) or
+          (e.repeat_en~=nil and not text(e.repeat_en,0,LABEL_MAX)) then
             return nil,'invalid event'
         end
     end
