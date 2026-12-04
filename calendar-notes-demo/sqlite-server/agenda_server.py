@@ -215,7 +215,9 @@ def serve(path, bind, port, token):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--db', type=Path, required=True, help='dedicated calendar database')
+    default_db = Path(__file__).resolve().with_name('calendar.db')
+    parser.add_argument('--db', type=Path, default=default_db,
+                        help='calendar database (default: calendar.db next to this script)')
     sub = parser.add_subparsers(dest='command',required=True)
     p = sub.add_parser('init'); p.add_argument('--demo',action='store_true'); p.add_argument('--anchor',type=day_key)
     p = sub.add_parser('serve'); p.add_argument('--bind',default='127.0.0.1'); p.add_argument('--port',default=8765,type=int)

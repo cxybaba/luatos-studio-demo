@@ -34,7 +34,7 @@ def run(app, out):
     while http_port == control_port:
         control_port = free_port()
     env = {k:v for k,v in os.environ.items() if not k.startswith(('AITEST_','DSH_','AGENDA_READ_TOKEN'))}
-    cli = [sys.executable,'-B',source/'agenda_server.py','--db',out/'calendar.db']
+    cli = [sys.executable,'-B',source/'sqlite-server'/'agenda_server.py','--db',out/'calendar.db']
     def run_cli(*args):
         return subprocess.check_output(cli+list(args),text=True,env=env,cwd=out).strip()
     assert run_cli('init','--demo','--anchor','2026-12-04') == '327 events inserted'
