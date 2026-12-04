@@ -1,6 +1,6 @@
-# 客厅日程屏
+# 客厅备忘屏
 
-客厅日程屏在支持 AirUI 的 LuatOS Studio 模拟器中运行，画面分辨率为 1024 × 600。电脑运行 **Python 3.9+ HTTP 服务 + SQLite**，LuatOS 只读取 HTTP JSON 并显示。Lua 不包含 SQL，不建库，也不生成样例。
+客厅备忘屏在支持 AirUI 的 LuatOS Studio 模拟器中运行，画面分辨率为 1024 × 600。备忘数据由 HTTP 服务提供，局域网设备接入时访问配置的局域网地址；默认本机联调只用回环地址。电脑运行 **Python 3.9+ HTTP 服务 + SQLite**，LuatOS 只读取 HTTP JSON 并显示。Lua 不包含 SQL，不建库，也不生成样例。
 
 ## 功能与演示
 

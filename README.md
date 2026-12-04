@@ -5,4 +5,4 @@
 ## 项目索引
 
 - [十字路口信号灯](./traffic-light-demo/README.md) — 四向灯态、倒计时与车流模拟。
-- [客厅日程屏](./calendar-notes-demo/README.md) — 今日与一周日程，数据由电脑端 HTTP 服务和 SQLite 提供。
+- [客厅备忘屏](./calendar-notes-demo/README.md) — 查看今日与一周备忘，读取 HTTP 服务提供的数据。

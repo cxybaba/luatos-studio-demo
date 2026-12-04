@@ -33,6 +33,9 @@ function M.build(act,zh)
         return assert(airui.label{parent=p,x=x,y=y,w=w,h=h,font_size=fs,text=text or '',color=color or C.ink,align=align})
     end
     local no_notes=t('暂无备忘','No notes')
+    local notes_detail=t('备忘明细','Note details')
+    local notes_unavailable=t('备忘暂未加载','Notes unavailable')
+    local notes_loading=t('正在获取备忘','Loading notes')
     local function button(p,x,y,w,h,text,fn)
         return assert(airui.button{parent=p,x=x,y=y,w=w,h=h,text=text,font_size=16,on_click=fn,
             style={bg_color=0xE4EFE7,pressed_bg_color=0xC9E0D2,text_color=C.ink,radius=8,pad=0}})
@@ -166,13 +169,13 @@ function M.build(act,zh)
     end
 
     local guide=box(root,16,16,992,568,C.paper,18)
-    label(guide,24,21,720,51,34,t('日程屏使用说明','Calendar guide'))
+    label(guide,24,21,720,51,34,t('备忘屏使用说明','Notes screen guide'))
     button(guide,849,27,118,38,t('返回日历','Back'),act.guide)
     local steps={
         {t('01  今日备忘','01  Today’s notes'),t('点分组标题展开或收起，列表内可上下滑动。','Tap a group to expand or collapse it; swipe to scroll.')},
         {t('02  一周备忘','02  Weekly notes'),t('点「上周」或「下周」浏览，点「本周」回到当前周。','Browse using Prev wk or Next wk, or return with This wk.')},
-        {t('03  日程明细','03  Day events'),t('点日期查看当天完整清单，左侧仍显示今天。','Tap a date to open its full list; the left panel stays on today.')},
-        {t('04  数据来源','04  Schedule service'),t('日程由电脑端服务提供；服务断开时保留已加载数据。','The computer serves events. Loaded schedules stay visible if it goes offline.')}
+        {'03  '..notes_detail,t('点日期查看当天完整清单，左侧仍显示今天。','Tap a date to open its full list; the left panel stays on today.')},
+        {t('04  数据来源','04  Data source'),t('备忘数据由局域网服务提供；服务断开时保留已加载数据。','A local network service provides notes. Loaded notes stay visible if it goes offline.')}
     }
     for i,s in ipairs(steps) do
         local card=box(guide,24,98+(i-1)*108,944,96,i%2==1 and 0xEFF5EE or 0xF6F2EA,12)
@@ -204,9 +207,9 @@ function M.build(act,zh)
         if sig==last_popup then return end
         last_popup=sig
         local has_notes=#s.entries>0
-        summary:set_text(has_notes and (t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events')) or '')
+        summary:set_text(has_notes and (notes_detail..'  '..#s.entries..t(' 项',' items')) or '')
         empty_day:set_text(has_notes and '' or s.loaded and no_notes or
-            s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events'))
+            s.offline and notes_unavailable or notes_loading)
         for i,e in ipairs(s.entries) do
             if not records[i] then
                 local card=box(list,0,(i-1)*67,565,67,C.paper,0)
@@ -241,8 +244,7 @@ function M.build(act,zh)
             v.day:set_text(string.format('%02d/%02d',d.m,d.d))
             v.today:set_text(today and t('今天','Today') or '')
             v.empty:set_text(#rows~=0 and '' or not d.supported and t('超出日期范围','Date out of range')
-                or d.loaded and no_notes or s.offline and t('日程暂未加载','Schedule unavailable')
-                or t('正在获取日程','Loading events'))
+                or d.loaded and no_notes or s.offline and notes_unavailable or notes_loading)
             v.count:set_text(#rows>0 and (t('', 'Events: ')..#rows..t(' 项  >','  >')) or '')
             for j,c in ipairs(v.details) do
                 local e=rows[j]
