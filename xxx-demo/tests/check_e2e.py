@@ -1,0 +1,145 @@
+"""Run the real service and Studio simulator in a new, disposable --out directory."""
+import argparse
+import base64
+import json
+import os
+import socket
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def wait_until(test, seconds=10):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if result := test():
+            return result
+        time.sleep(.06)
+    raise AssertionError('timed out waiting for ' + test.__name__)
+
+
+def run(app, out):
+    source = Path(__file__).resolve().parents[1]
+    out.mkdir()
+    http_port, control_port = free_port(), free_port()
+    while http_port == control_port:
+        control_port = free_port()
+    env = {k:v for k,v in os.environ.items() if not k.startswith(('AITEST_','DSH_','AGENDA_READ_TOKEN'))}
+    cli = [sys.executable,'-B',source/'agenda_server.py','--db',out/'calendar.db']
+    def run_cli(*args):
+        return subprocess.check_output(cli+list(args),text=True,env=env,cwd=out).strip()
+    assert run_cli('init','--demo','--anchor','2026-12-04') == '327 events inserted'
+    for name in ('main.lua','memo_feed.lua','memo_scene.lua','memo_ui.lua'):
+        text = (source/name).read_text()
+        if name=='memo_feed.lua':
+            text = text.replace('127.0.0.1:8765',f'127.0.0.1:{http_port}')
+        if name=='memo_scene.lua':
+            text = text.replace("os.date('!*t',os.time()+8*3600)",'{year=2026,month=12,day=4,hour=12,min=25}')
+        (out/name).write_text(text)
+    srv = sim = None
+    with (out/'server.log').open('w') as log:
+        def start():
+            return subprocess.Popen(cli+['serve','--port',str(http_port)],env=env,cwd=out,stdout=log,stderr=log)
+        def stop(proc):
+            if proc and proc.poll() is None:
+                proc.terminate()
+                proc.wait(5)
+        def logs():
+            return ''.join(f.read_text(errors='replace') for f in out.glob('luatos_pc_*.log'))
+        def marker(text, seconds=10):
+            def check_log():
+                current = logs()
+                # The native socket logs refusal when the server is deliberately stopped.
+                errors = [line for line in current.splitlines() if '] E/' in line and
+                          not ('] E/posix_net ' in line and 'connect failed' in line)]
+                assert sim.poll() is None and not errors, current
+                return text in current
+            wait_until(check_log,seconds)
+        try:
+            # Start the screen before its feed, to cover cold-start outage as well.
+            sim = subprocess.Popen([app,'--headless','--log-dir=.',f'--agent-ctl=127.0.0.1:{control_port}',out],
+                                   env=env,cwd=out,stdout=subprocess.DEVNULL)
+            marker('READY home_calendar 1024 600')
+            marker('feed unavailable')
+            with socket.create_connection(('127.0.0.1',control_port),timeout=4) as ctl, ctl.makefile('rwb') as f:
+                def rpc(method,**params):
+                    f.write(json.dumps(dict(jsonrpc='2.0',id=1,method=method,params=params)).encode()+b'\n')
+                    f.flush()
+                    response = json.loads(f.readline())
+                    assert 'result' in response,response
+                    return response['result']
+                def click(x,y):
+                    assert rpc('pointer',type='click',button='left',x=x,y=y)['ok']
+                    time.sleep(.2)
+                def shot(name):
+                    time.sleep(.4)
+                    image=base64.b64decode(rpc('screenshot')['data'])
+                    assert image.startswith(b'\x89PNG\r\n\x1a\n')
+                    (out/(name+'.png')).write_bytes(image)
+                    return image
+                shot('cold-start')
+                srv=start()
+                marker('feed recovered')
+                shot('calendar-week')
+                click(537,391); marker('popup 2026-12-04 10')
+                before=shot('calendar-popup')
+                assert rpc('pointer',type='down',button='left',x=692,y=499)['ok']
+                time.sleep(.09)
+                for i in range(1,10):
+                    assert rpc('pointer',type='move',button='left',x=692,y=499-212*i//9)['ok']
+                    time.sleep(.05)
+                assert rpc('pointer',type='up',button='left',x=692,y=287)['ok']
+                assert shot('calendar-popup-scroll')!=before
+                click(905,94); click(537,391)
+                first = json.loads(run_cli('list','--from','2026-12-04','--to','2026-12-04'))[0]
+                run_cli('update',str(first['id']),'--day','2026-12-04','--start','07:35','--title','数据库改名验证','--category','home')
+                run_cli('create','--day','2026-12-04','--start','08:00','--title','接口联调新增事项')
+                def refresh_count():
+                    assert sim.poll() is None
+                    return logs().count('synced 2026-11-30 2026-12-06')>=2
+                wait_until(refresh_count,20)
+                after=shot('updated-popup'); assert before!=after
+                click(905,94); click(537,391); marker('popup 2026-12-04 11')
+                click(905,94)
+                for first,last in [('2026-12-07','2026-12-13'),('2026-12-14','2026-12-20'),('2026-12-21','2026-12-27'),('2026-12-28','2027-01-03')]:
+                    click(790,53); marker(f'synced {first} {last}')
+                shot('calendar-cross-year')
+                click(864,53); marker('week 2026-11-30 2026-12-06 today 2026-12-04')
+                click(951,53); marker('guide true'); shot('calendar-guide'); click(924,60)
+                click(537,391); before=shot('before-outage')
+                stop(srv)
+                def outage_count():
+                    assert sim.poll() is None
+                    return logs().count('feed unavailable')>=2
+                wait_until(outage_count,20)
+                assert shot('cached-popup')==before
+                srv=start()
+                def recovery_count():
+                    return logs().count('feed recovered')>=2
+                wait_until(recovery_count,10)
+                with urllib.request.urlopen(f'http://127.0.0.1:{http_port}/api/v1/events?from=2026-12-04&to=2026-12-04',timeout=2) as r:
+                    assert len(json.load(r)['events'])==11
+                with sqlite3.connect((out/'calendar.db').as_uri()+'?mode=ro',uri=True) as conn:
+                    assert conn.execute('PRAGMA integrity_check').fetchone()==('ok',)
+                assert not list(out.glob('calendar_demo.db*'))
+                print('PASS: real HTTP, live DB changes, cross-year, cold start, cache and recovery')
+        finally:
+            stop(sim)
+            stop(srv)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--simulator',type=Path,required=True)
+    parser.add_argument('--out',type=Path,required=True)
+    args=parser.parse_args()
+    run(args.simulator.resolve(),args.out.resolve())

@@ -83,6 +83,7 @@ function M.build(act,zh)
     local right=box(root,316,16,692,568,C.paper,19)
     label(right,19,13,260,43,30,t('一周日程','Weekly schedule'))
     local range=label(right,20,60,458,31,21,'',C.ink)
+    local connection=label(right,478,62,190,28,15,'',C.sub)
     button(right,362,20,70,35,t('上周','Prev wk'),function() act.week(-1) end)
     button(right,439,20,70,35,t('下周','Next wk'),function() act.week(1) end)
     button(right,516,20,70,35,t('本周','This wk'),act.today)
@@ -114,7 +115,7 @@ function M.build(act,zh)
         {t('01  今日日程','01  Today’s agenda'),t('点分组标题展开或收起，列表内可上下滑动。','Tap a group to expand or collapse it; swipe to scroll.')},
         {t('02  一周日程','02  Weekly schedule'),t('点「上周」或「下周」浏览，点「本周」回到当前周。','Browse using Prev wk or Next wk, or return with This wk.')},
         {t('03  日程明细','03  Day events'),t('点日期查看当天完整清单，左侧仍显示今天。','Tap a date to open its full list; the left panel stays on today.')},
-        {t('04  演示数据','04  Demo data'),t('日程来自本地 SQLite，均为虚构数据。','The local SQLite database contains fictional events only.')}
+        {t('04  数据来源','04  Schedule service'),t('日程由电脑端服务提供；服务断开时保留已加载数据。','The computer serves events. Loaded schedules stay visible if it goes offline.')}
     }
     for i,s in ipairs(steps) do
         local card=box(guide,24,98+(i-1)*108,944,96,i%2==1 and 0xEFF5EE or 0xF6F2EA,12)
@@ -140,10 +141,10 @@ function M.build(act,zh)
             list=box(dialog,20,99,576,364,C.paper,0,true)
             records={}; opened_day,last_popup=s.day,nil
         end
-        local sig=signature(s.entries)
+        local sig=tostring(s.loaded)..tostring(s.offline)..signature(s.entries)
         if sig==last_popup then return end
         last_popup=sig
-        summary:set_text(#s.entries==0 and t('这一天暂无日程','No events for this day') or
+        summary:set_text(not s.loaded and (s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events')) or #s.entries==0 and t('这一天暂无日程','No events for this day') or
             t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events'))
         for i,e in ipairs(s.entries) do
             if not records[i] then
@@ -163,7 +164,9 @@ function M.build(act,zh)
         clock:set_text(s.clock); current:set_text(s.today..'  '..s.today_week)
         popup(s.modal)
         range:set_text(s.range)
-        count:set_text(t('当日安排  ','Day agenda  ')..s.count..t(' 项',' events'))
+        connection:set_text(s.offline and t('服务未连接','Service unavailable') or '')
+        count:set_text(s.today_loaded and (t('当日安排  ','Day agenda  ')..s.count..t(' 项',' events'))
+            or s.offline and t('日程暂未加载','Schedule unavailable') or t('正在获取日程','Loading events'))
         today_list(s)
         week=s.week
         for i,v in ipairs(items) do
@@ -173,7 +176,9 @@ function M.build(act,zh)
             v.box:set_border_color(today and 0x339264 or C.line,today and 2 or 1)
             v.day:set_text(string.format('%02d/%02d',d.m,d.d))
             v.today:set_text(today and t('今天','Today') or '')
-            v.empty:set_text(#rows~=0 and '' or d.supported and t('暂无日程','No events') or t('超出日期范围','Date out of range'))
+            v.empty:set_text(#rows~=0 and '' or not d.supported and t('超出日期范围','Date out of range')
+                or d.loaded and t('暂无日程','No events') or s.offline and t('日程暂未加载','Schedule unavailable')
+                or t('正在获取日程','Loading events'))
             v.count:set_text(#rows>0 and (t('', 'Events: ')..#rows..t(' 项  >','  >')) or '')
             for j,c in ipairs(v.details) do
                 local e=rows[j]
