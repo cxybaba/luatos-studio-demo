@@ -20,8 +20,8 @@ end
 function M.weekname(y,m,d,zh) return (zh and weeks or short)[M.weekday(y,m,d)] end
 function M.now()
     local dt=os.date('!*t',os.time()+8*3600)
-    if not dt or dt.year<2000 or dt.year>2099 then return 2026,12,4,'--:--' end
-    return dt.year,dt.month,dt.day,string.format('%02d:%02d',dt.hour,dt.min)
+    if not dt or dt.year<2000 or dt.year>2099 then return 2026,12,4,'--:--','--' end
+    return dt.year,dt.month,dt.day,string.format('%02d:%02d',dt.hour,dt.min),string.format('%02d',dt.sec)
 end
 local function shift(y,m,d,delta)
     d=d+delta

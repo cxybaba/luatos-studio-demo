@@ -1,5 +1,5 @@
 PROJECT='living_room_memo'
-VERSION='3.1.0'
+VERSION='3.1.1'
 local sys=require 'sys'
 local scene=require 'memo_scene'
 local ui=require 'memo_ui'
@@ -26,7 +26,7 @@ sys.taskInit(function()
     local follow=true
     local guide,modal=false,nil
     local groups,open,manual={},{},{}
-    local paint
+    local paint,paint_clock
     local shown_day,shown_clock
     local cache,order={},{}
     local offline=false
@@ -50,8 +50,8 @@ sys.taskInit(function()
         end
         while #order>56 do cache[table.remove(order,1)]=nil end
     end
-    local function render()
-        local ay,am,ad,clock=scene.now()
+    local function render(ay,am,ad,clock,seconds)
+        if not ay then ay,am,ad,clock,seconds=scene.now() end
         local today=scene.key(ay,am,ad)
         if today~=shown_day then
             manual={}
@@ -73,7 +73,8 @@ sys.taskInit(function()
             panel={day=modal.key,week=scene.weekname(modal.y,modal.m,modal.d,zh),
                 entries=cache[modal.key] or {},loaded=cache[modal.key]~=nil,offline=offline}
         end
-        paint{range=scene.week_text(week,zh),clock=clock,week=week,groups=groups,open=open,count=#rows,guide=guide,
+        paint_clock(clock,seconds)
+        paint{range=scene.week_text(week,zh),week=week,groups=groups,open=open,count=#rows,guide=guide,
             today=today,today_loaded=cache[today]~=nil,offline=offline,today_week=scene.weekname(ay,am,ad,zh),modal=panel}
     end
     local actions={}
@@ -105,15 +106,17 @@ sys.taskInit(function()
         log.info(TAG,'group',i,open[i])
     end
     log.info(TAG,'first frame build')
-    paint=ui.build(actions,zh)
+    paint,paint_clock=ui.build(actions,zh)
     render(); need('first frame refresh',airui.full_refresh())
     log.info(TAG,'READY home_calendar 1024 600',shown_day,VERSION); log_week()
     sys.timerLoopStart(function()
-        local a,b,c,clock=scene.now()
+        local a,b,c,clock,seconds=scene.now()
         if scene.key(a,b,c)~=shown_day or clock~=shown_clock then
             local old_day=shown_day
-            render()
+            render(a,b,c,clock,seconds)
             if old_day~=shown_day then request_refresh() end
+        else
+            paint_clock(clock,seconds)
         end
     end,1000)
     local function fetch(days)

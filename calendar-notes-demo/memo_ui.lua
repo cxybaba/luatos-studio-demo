@@ -97,7 +97,25 @@ function M.build(act,zh)
     local root=box(nil,0,0,1024,600,C.bg)
     local left=box(root,16,16,286,568,C.rail,19)
     label(left,17,16,252,22,14,'HOME CALENDAR  /  UTC+8',C.mint)
-    local clock=label(left,15,40,248,67,52,'',C.white)
+    -- Use the same style and baseline for HH:MM:SS. Fixed cells prevent layout shifts.
+    local clock_x,clock_size=15,52
+    local clock_cells={}
+    for i=1,8 do
+        local separator=i==3 or i==6
+        local w=separator and 15 or 33
+        clock_cells[i]=label(left,clock_x,40,w,67,clock_size,separator and ':' or '',C.white,airui.TEXT_ALIGN_CENTER)
+        clock_x=clock_x+w
+    end
+    local shown_clock=''
+    local function paint_clock(hm,seconds)
+        local stamp=hm..':'..seconds
+        if stamp==shown_clock then return end
+        for i,cell in ipairs(clock_cells) do
+            local char=stamp:sub(i,i)
+            if i~=3 and i~=6 and char~=shown_clock:sub(i,i) then cell:set_text(char) end
+        end
+        shown_clock=stamp
+    end
     local current=label(left,18,110,254,27,17,'',C.light)
     box(left,17,149,252,1,0x48645A)
     local today_title=label(left,17,164,252,33,25,'',C.white)
@@ -290,7 +308,7 @@ function M.build(act,zh)
     end
     return function(s)
         guide:set_hidden(not s.guide)
-        clock:set_text(s.clock); current:set_text(s.today..'  '..s.today_week)
+        current:set_text(s.today..'  '..s.today_week)
         popup(s.modal)
         range:set_text(s.range)
         connection:set_text(s.offline and t('服务未连接','Service unavailable') or '')
@@ -315,6 +333,6 @@ function M.build(act,zh)
                 if e then c.dot:set_color(group[e.category][2]) end
             end
         end
-    end
+    end,paint_clock
 end
 return M

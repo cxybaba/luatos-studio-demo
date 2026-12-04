@@ -43,7 +43,7 @@ def run(app, out):
         if name=='memo_feed.lua':
             text = text.replace('127.0.0.1:8765',f'127.0.0.1:{http_port}')
         if name=='memo_scene.lua':
-            text = text.replace("os.date('!*t',os.time()+8*3600)",'{year=2026,month=12,day=4,hour=12,min=25}')
+            text = text.replace("os.date('!*t',os.time()+8*3600)",'{year=2026,month=12,day=4,hour=12,min=25,sec=0}')
         (out/name).write_text(text)
     srv = sim = None
     with (out/'server.log').open('w') as log:
