@@ -90,7 +90,7 @@ def run(app, out):
                 srv=start()
                 marker('feed recovered')
                 shot('calendar-week')
-                click(147,394); marker('group 2 true')
+                click(147,375); marker('group 2 true')
                 shot('calendar-category-tags')
                 click(537,531); marker('popup 2026-12-06 0')
                 shot('calendar-empty-day'); click(905,94)
@@ -108,11 +108,23 @@ def run(app, out):
                 click(905,94); click(537,391)
                 first = json.loads(run_cli('list','--from','2026-12-04','--to','2026-12-04'))[0]
                 checkpoint=len(logs())
-                run_cli('update',str(first['id']),'--day','2026-12-04','--start','07:35','--title','数据库改名验证','--category','home')
-                run_cli('create','--day','2026-12-04','--start','08:00','--title','接口联调新增事项','--repeat-label','这周')
+                exact_ten='这条标题刚好是十个字'
+                long_title='请在放学回家以后仔细检查书包和餐盒并把明天需要带去学校的课本和作业提前整理好'
+                assert len(exact_ten)==10 and 36<=len(long_title)<=40
+                run_cli('update',str(first['id']),'--day','2026-12-04','--start','07:35','--title',exact_ten,'--category','home')
+                trial=json.loads(run_cli('create','--day','2026-12-04','--start','08:00','--end','13:00',
+                    '--title',long_title,'--repeat-label','这周'))['id']
                 marker('synced 2026-11-30 2026-12-06',seconds=4.5,since=checkpoint)
                 after=shot('updated-popup'); assert before!=after
-                click(905,94); click(537,391); marker('popup 2026-12-04 11')
+                click(905,94)
+                shot('calendar-title-limits')
+                click(537,391); marker('popup 2026-12-04 11')
+                checkpoint=len(logs())
+                exact_fifteen='这条标题的字数刚刚好有十五个字'
+                assert len(exact_fifteen)==15
+                run_cli('update',str(trial),'--day','2026-12-04','--start','08:00','--end','13:00','--title',exact_fifteen)
+                marker('synced 2026-11-30 2026-12-06',seconds=4.5,since=checkpoint)
+                assert shot('calendar-shortened-popup')!=after
                 click(905,94)
                 # Cut to a different week: start that request before waiting for another poll.
                 checkpoint=len(logs())

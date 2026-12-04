@@ -1,7 +1,42 @@
 local M={}
 local C={bg=0xF0EDE5,ink=0x1C332D,sub=0x566962,rail=0x18342D,light=0xB8D3C6,
     paper=0xFFFDFA,line=0xE4E8DF,mint=0xB7E4CE,white=0xFFFFFF}
-local NOTE_TITLE_SIZE=15
+local NOTE_TITLE_SIZE=13
+local TAG_SIZE=NOTE_TITLE_SIZE-1
+local TITLE_LINE_H=17
+local LEFT_TITLE_LIMIT,WEEK_TITLE_LIMIT=15,10
+local DETAIL_TITLE_W,DETAIL_TITLE_Y,DETAIL_BOTTOM=500,23,6
+
+local function clip(text,n,suffix)
+    local stop=utf8.offset(text,n+1)
+    return stop and stop<=#text and text:sub(1,stop-1)..suffix or text
+end
+
+local function glyph_width(cp,size)
+    -- Conservative advance estimates for HzFont and the simulator's Latin fallback.
+    if cp>=128 or cp==77 or cp==87 or cp==109 or cp==119 or cp==64 or cp==37 then return size+1 end
+    if cp==32 or cp==46 or cp==44 or cp==58 then return size//2 end
+    return (size*3+3)//4
+end
+
+local function detail_lines(text)
+    local lines={}
+    local start,width,space=1,0,nil
+    for pos,cp in utf8.codes(text) do
+        local advance=glyph_width(cp,NOTE_TITLE_SIZE)
+        if width+advance>DETAIL_TITLE_W then
+            -- Prefer a nearby word boundary; an unbroken word or Chinese wraps at a code point.
+            local cut=space and space.tail+advance<=DETAIL_TITLE_W//3 and space.pos or pos
+            lines[#lines+1]=text:sub(start,cut-1)
+            start,width,space=cut,cut==pos and 0 or space.tail,nil
+        end
+        width=width+advance
+        if cp==32 then space={pos=pos+1,tail=0}
+        elseif space then space.tail=space.tail+advance end
+    end
+    lines[#lines+1]=text:sub(start)
+    return lines
+end
 local group={home={0xDDF1E6,0x266851,'家庭','Home'},learn={0xE9E6F9,0x594586,'学习','Learn'},life={0xF8E9D6,0x86561D,'生活','Life'}}
 local weekday={['一']=true,['二']=true,['三']=true,['四']=true,['五']=true,['六']=true,['日']=true,['天']=true}
 local weekday_en={Mon=true,Tue=true,Wed=true,Thu=true,Fri=true,Sat=true,Sun=true}
@@ -48,10 +83,6 @@ function M.build(act,zh)
     local current=label(left,18,110,254,27,17,'',C.light)
     box(left,17,149,252,1,0x48645A)
     local today_title=label(left,17,164,252,33,25,'',C.white)
-    local function clip(text,n)
-        local stop=utf8.offset(text,n+1)
-        return stop and text:sub(1,stop-1)..'…' or text
-    end
     local function tag(p,y)
         local chip,last,left
         return function(text,bg,fg,edge,right)
@@ -59,16 +90,14 @@ function M.build(act,zh)
                 if chip then chip:set_hidden(true) end
                 return
             end
-            text=clip(text,29)
+            text=clip(text,29,'…')
             local w=8 -- four pixels of horizontal padding on each side
-            for _,cp in utf8.codes(text) do
-                w=w+(cp>=128 and 13 or cp==32 and 4 or (cp==77 or cp==87) and 13 or 9)
-            end
+            for _,cp in utf8.codes(text) do w=w+glyph_width(cp,TAG_SIZE) end
             local x=right and edge-w or edge
             if text~=last then
                 if chip then chip:destroy() end
-                chip=box(p,x,y,w,18,bg,5)
-                assert(airui.label{parent=chip,x=0,y=2,w=w,h=16,font_size=13,
+                chip=box(p,x,y,w,16,bg,5)
+                assert(airui.label{parent=chip,x=0,y=1,w=w,h=15,font_size=TAG_SIZE,
                     text=text,color=fg,align=airui.TEXT_ALIGN_CENTER})
                 last,left=text,x
             else
@@ -124,15 +153,15 @@ function M.build(act,zh)
                 for _,e in ipairs(rows) do
                     n=n+1
                     if not cards[n] then
-                        local c=box(agenda,0,y,244,53,0x244139,7)
-                        cards[n]={box=c,meta=label(c,10,5,164,20,14,'',C.light),tag=tag(c,5),
-                            text=label(c,10,25,225,27,NOTE_TITLE_SIZE,'',C.white)}
+                        local c=box(agenda,0,y,244,44,0x244139,7)
+                        cards[n]={box=c,meta=label(c,10,5,164,18,14,'',C.light),tag=tag(c,5),
+                            text=label(c,10,22,225,TITLE_LINE_H,NOTE_TITLE_SIZE,'',C.white)}
                     end
                     local c=cards[n]
                     c.box:set_hidden(false); c.box:set_pos(0,y)
-                    c.meta:set_text(start_time(e)); c.text:set_text(clip(e.text,12))
+                    c.meta:set_text(start_time(e)); c.text:set_text(clip(e.text,LEFT_TITLE_LIMIT,'...'))
                     category_tag(c.tag,e.category,235,true)
-                    y=y+57
+                    y=y+48
                 end
             end
         end
@@ -191,7 +220,7 @@ function M.build(act,zh)
     local heading=label(dialog,20,18,474,37,27,'')
     local summary=label(dialog,21,62,550,25,16,'',C.sub)
     button(dialog,509,20,85,37,t('关闭','Close'),act.close)
-    local list,empty_day,records,opened_day,last_popup
+    local list,empty_box,empty_day,records,opened_day,last_popup
     shade:set_hidden(true)
     local function popup(s)
         shade:set_hidden(not s)
@@ -200,7 +229,8 @@ function M.build(act,zh)
             heading:set_text(s.day..'  '..s.week)
             if list then list:destroy() end
             list=box(dialog,20,99,576,364,C.paper,0,true)
-            empty_day=label(list,0,173,576,24,16,'',C.sub,airui.TEXT_ALIGN_CENTER)
+            empty_box=box(list,0,173,576,24,C.paper)
+            empty_day=label(empty_box,0,0,576,24,16,'',C.sub,airui.TEXT_ALIGN_CENTER)
             records={}; opened_day,last_popup=s.day,nil
         end
         -- Once loaded, connectivity does not change the cached dialog's content.
@@ -211,20 +241,30 @@ function M.build(act,zh)
         summary:set_text(has_notes and (notes_detail..'  '..#s.entries..t(' 项',' items')) or '')
         empty_day:set_text(has_notes and '' or s.loaded and no_notes or
             s.offline and notes_unavailable or notes_loading)
+        empty_box:set_hidden(has_notes)
+        local y=0
         for i,e in ipairs(s.entries) do
-            if not records[i] then
-                local card=box(list,0,(i-1)*67,565,67,C.paper,0)
-                box(card,0,66,565,1,C.line)
-                records[i]={box=card,meta=label(card,9,5,91,22,15,'',C.sub),
-                    category=tag(card,5),repeat_tag=tag(card,5),
-                    text=label(card,9,28,546,38,18,'')}
-            end
+            local lines=detail_lines(e.text)
+            local text_h=#lines*TITLE_LINE_H
+            local h=DETAIL_TITLE_Y+text_h+DETAIL_BOTTOM
             local row=records[i]
-            row.box:set_hidden(false); row.text:set_text(e.text)
+            -- AirUI's public container API sizes at construction. Rebuild only resized rows.
+            if not row or row.h~=h then
+                if row then row.box:destroy() end
+                local card=box(list,0,y,565,h,C.paper,0)
+                box(card,0,h-1,565,1,C.line)
+                row={box=card,h=h,meta=label(card,9,5,91,18,15,'',C.sub),
+                    category=tag(card,5),repeat_tag=tag(card,5),
+                    text=label(card,9,DETAIL_TITLE_Y,DETAIL_TITLE_W,text_h,NOTE_TITLE_SIZE,'')}
+                records[i]=row
+            end
+            row.box:set_hidden(false); row.box:set_pos(0,y)
+            row.text:set_text(table.concat(lines,'\n'))
             local time=timing(e)
             row.meta:set_text(time)
             local edge=category_tag(row.category,e.category,#time>5 and 101 or 55)
             row.repeat_tag(recurrence_tag(e.rule),0xEBEFEB,C.sub,edge+6)
+            y=y+h
         end
         for i=#s.entries+1,#records do records[i].box:set_hidden(true) end
     end
@@ -251,7 +291,7 @@ function M.build(act,zh)
                 local e=rows[j]
                 c.dot:set_hidden(not e)
                 c.at:set_text(e and start_time(e) or '')
-                c.text:set_text(e and clip(e.text,9) or '')
+                c.text:set_text(e and clip(e.text,WEEK_TITLE_LIMIT,'...') or '')
                 if e then c.dot:set_color(group[e.category][2]) end
             end
         end
