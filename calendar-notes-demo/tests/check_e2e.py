@@ -55,14 +55,14 @@ def run(app, out):
                 proc.wait(5)
         def logs():
             return ''.join(f.read_text(errors='replace') for f in out.glob('luatos_pc_*.log'))
-        def marker(text, seconds=10):
+        def marker(text, seconds=10, since=0):
             def check_log():
                 current = logs()
                 # The native socket logs refusal when the server is deliberately stopped.
                 errors = [line for line in current.splitlines() if '] E/' in line and
                           not ('] E/posix_net ' in line and 'connect failed' in line)]
                 assert sim.poll() is None and not errors, current
-                return text in current
+                return text in current[since:]
             wait_until(check_log,seconds)
         try:
             # Start the screen before its feed, to cover cold-start outage as well.
@@ -101,19 +101,34 @@ def run(app, out):
                 assert shot('calendar-popup-scroll')!=before
                 click(905,94); click(537,391)
                 first = json.loads(run_cli('list','--from','2026-12-04','--to','2026-12-04'))[0]
+                checkpoint=len(logs())
                 run_cli('update',str(first['id']),'--day','2026-12-04','--start','07:35','--title','数据库改名验证','--category','home')
                 run_cli('create','--day','2026-12-04','--start','08:00','--title','接口联调新增事项')
-                def refresh_count():
-                    assert sim.poll() is None
-                    return logs().count('synced 2026-11-30 2026-12-06')>=2
-                wait_until(refresh_count,20)
+                marker('synced 2026-11-30 2026-12-06',seconds=4.5,since=checkpoint)
                 after=shot('updated-popup'); assert before!=after
                 click(905,94); click(537,391); marker('popup 2026-12-04 11')
                 click(905,94)
-                for first,last in [('2026-12-07','2026-12-13'),('2026-12-14','2026-12-20'),('2026-12-21','2026-12-27'),('2026-12-28','2027-01-03')]:
-                    click(790,53); marker(f'synced {first} {last}')
+                # Cut to a different week: start that request before waiting for another poll.
+                checkpoint=len(logs())
+                click(790,53)
+                marker('synced 2026-12-07 2026-12-13',seconds=1.5,since=checkpoint)
+                marker('synced 2026-12-04 2026-12-04 11 11',since=checkpoint)
+                # No taps until both ranges pick up live SQLite changes independently.
+                dec7=len(json.loads(run_cli('list','--from','2026-12-07','--to','2026-12-07')))
+                checkpoint=len(logs())
+                run_cli('create','--day','2026-12-04','--start','08:15','--title','跨周浏览时的今日新增')
+                run_cli('create','--day','2026-12-07','--start','08:20','--title','选中周的新增日程')
+                marker(f'synced 2026-12-07 2026-12-13 {dec7+1} ',seconds=4.5,since=checkpoint)
+                marker('synced 2026-12-04 2026-12-04 12 12',seconds=1.5,since=checkpoint)
+                assert 'week 2026-11-30' not in logs()[checkpoint:]
+                click(537,147); marker(f'popup 2026-12-07 {dec7+1} today 2026-12-04')
+                click(905,94)
+                for first,last in [('2026-12-14','2026-12-20'),('2026-12-21','2026-12-27'),('2026-12-28','2027-01-03')]:
+                    checkpoint=len(logs())
+                    click(790,53); marker(f'synced {first} {last}',seconds=1.5,since=checkpoint)
                 shot('calendar-cross-year')
-                click(864,53); marker('week 2026-11-30 2026-12-06 today 2026-12-04')
+                checkpoint=len(logs())
+                click(864,53); marker('synced 2026-11-30 2026-12-06',seconds=1.5,since=checkpoint)
                 click(951,53); marker('guide true'); shot('calendar-guide'); click(924,60)
                 click(537,391); before=shot('before-outage')
                 stop(srv)
@@ -127,7 +142,7 @@ def run(app, out):
                     return logs().count('feed recovered')>=2
                 wait_until(recovery_count,10)
                 with urllib.request.urlopen(f'http://127.0.0.1:{http_port}/api/v1/events?from=2026-12-04&to=2026-12-04',timeout=2) as r:
-                    assert len(json.load(r)['events'])==11
+                    assert len(json.load(r)['events'])==12
                 with sqlite3.connect((out/'calendar.db').as_uri()+'?mode=ro',uri=True) as conn:
                     assert conn.execute('PRAGMA integrity_check').fetchone()==('ok',)
                 assert not list(out.glob('calendar_demo.db*'))

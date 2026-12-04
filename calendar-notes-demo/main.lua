@@ -1,11 +1,11 @@
 PROJECT='living_room_memo'
-VERSION='3.0.0'
+VERSION='3.1.0'
 local sys=require 'sys'
 local scene=require 'memo_scene'
 local ui=require 'memo_ui'
 local feed=require 'memo_feed'
 local REFRESH='AGENDA_REFRESH'
-local POLL_MS=15000
+local POLL_MS=3000
 local TAG='home_calendar_demo'
 local function need(stage,value)
     if not value then log.error(TAG,stage); error(TAG..' '..stage,0) end
@@ -30,6 +30,12 @@ sys.taskInit(function()
     local shown_day,shown_clock
     local cache,order={},{}
     local offline=false
+    local refresh_seq=0
+    local function request_refresh()
+        -- Keep the request even if the HTTP task is already waiting for a response.
+        refresh_seq=refresh_seq+1
+        sys.publish(REFRESH)
+    end
     local function key_now()
         local y,m,d=scene.now()
         return scene.key(y,m,d)
@@ -79,7 +85,7 @@ sys.taskInit(function()
         local next_week=scene.week(start.y,start.m,start.d,delta)
         if not (next_week[1].supported or next_week[7].supported) then return end
         week,follow,modal=next_week,false,nil
-        render(); log_week(); sys.publish(REFRESH)
+        render(); log_week(); request_refresh()
     end
     function actions.day(o)
         if not o.supported then return end
@@ -90,7 +96,7 @@ sys.taskInit(function()
     function actions.today()
         local ay,am,ad=scene.now()
         week,follow,modal=scene.week(ay,am,ad),true,nil
-        render(); log_week(); sys.publish(REFRESH)
+        render(); log_week(); request_refresh()
     end
     function actions.guide() guide=not guide; render(); log.info(TAG,'guide',guide) end
     function actions.toggle(i)
@@ -101,13 +107,13 @@ sys.taskInit(function()
     log.info(TAG,'first frame build')
     paint=ui.build(actions,zh)
     render(); need('first frame refresh',airui.full_refresh())
-    log.info(TAG,'READY home_calendar 1024 600',shown_day); log_week()
+    log.info(TAG,'READY home_calendar 1024 600',shown_day,VERSION); log_week()
     sys.timerLoopStart(function()
         local a,b,c,clock=scene.now()
         if scene.key(a,b,c)~=shown_day or clock~=shown_clock then
             local old_day=shown_day
             render()
-            if old_day~=shown_day then sys.publish(REFRESH) end
+            if old_day~=shown_day then request_refresh() end
         end
     end,1000)
     local function fetch(days)
@@ -119,24 +125,22 @@ sys.taskInit(function()
         return true
     end
     while true do
-        local target=week[1].key
+        local seq=refresh_seq
         local today=key_now()
         local days={}
         for _,day in ipairs(week) do if day.supported then days[#days+1]=day.key end end
-        -- Pin today's data by refreshing it separately when browsing another week.
-        local ok,err=true,nil
-        if today<days[1] or today>days[#days] then ok,err=fetch({today}) end
-        if target==week[1].key then
-            local week_ok,week_err=fetch(days)
-            ok,err=ok and week_ok,err or week_err
+        -- Fetch the selected week first. Reuse that response for the left panel if it includes today.
+        local ok,err=fetch(days)
+        if seq==refresh_seq and today==key_now() and (today<days[1] or today>days[#days]) then
+            local today_ok,today_err=fetch({today})
+            ok,err=ok and today_ok,err or today_err
         end
         if not ok and not offline then log.warn(TAG,'feed unavailable',err) end
         if ok and offline then log.info(TAG,'feed recovered') end
         offline=not ok
         render()
-        if target==week[1].key and today==key_now() then
-            sys.waitUntil(REFRESH,ok and POLL_MS or 3000)
-        end
+        -- No overlapping polling rounds. A newer selection skips the wait and uses the latest week.
+        if seq==refresh_seq and today==shown_day then sys.waitUntil(REFRESH,POLL_MS) end
     end
 end)
 sys.run()

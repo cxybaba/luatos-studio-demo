@@ -79,7 +79,14 @@ python3 agenda_server.py delete 328
 
 1. **硬件**：设备先连家庭网并拿到 IPv4。核对实物和配套固件；[普通 Air8607](https://docs.openluat.com/air8607/product/)本身不带网络，[Air8607C1 的 W 系列底板](https://docs.openluat.com/air8607ws/air8607-ws-guide.html)通过 Air6205 / AirLink 联网。不能从 Studio 的型号标签推断实体屏已联网。
 2. **电脑**：为电脑做 DHCP 地址保留。在 `sqlite-server/` 运行 `python3 agenda_server.py serve --bind <电脑局域网IP>`，启动前通过环境变量 `AGENDA_READ_TOKEN` 设置随机只读 token（至少 16 字节，推荐 32 字节随机值，使用十六进制等 URL 安全字符）。监听非 `127.0.0.1` 时服务会要求 token；防火墙只放行需要的来源，不开公网端口。这个标准库自带 HTTP 服务用于可信内网联调；真实日程建议由同机反向代理终止 HTTPS，后端仅绑定回环地址，设备应校验服务端证书。鉴权 token 不会加密 HTTP 传输。
-3. **屏幕**：在私有项目中设置 `memo_feed.lua` 的 `BASE_URL` 和 `READ_TOKEN`。应用用 `socket.adapter()` 检查就绪，默认使用固件默认网卡，必要时按板型设置 `ADAPTER`。切周立即请求；每 15 秒刷新，失败每 3 秒重试。失败时保留已加载的日程（仅内存、不跨重启），未取到的日期不会当成「无日程」。没有内置兜底数据。
+3. **屏幕**：在私有项目中设置 `memo_feed.lua` 的 `BASE_URL` 和 `READ_TOKEN`。应用用 `socket.adapter()` 检查就绪，默认使用固件默认网卡，必要时按板型设置 `ADAPTER`。
+
+### 刷新规则
+
+- 左栏始终显示北京时间当天的日程；右栏定时刷新当前选中的周，不会自动跳回本周。
+- 启动即读取。之后每轮完成后等 **3 秒**再次读取，失败也按这个间隔重试；请求串行执行，慢响应不会叠加请求。
+- 点击「上周 / 下周 / 本周」不等定时器，优先请求新选中的周。若已有请求在进行，结束后立即取最新选中的周。
+- 所选周包含今天时复用同一次响应；浏览其他周时，另外查一次今天。取数失败时保留已加载的内存缓存；未取到的日期不当作「无日程」。没有内置兜底数据。
 
 只读契约为 `GET /api/v1/events?from=YYYY-MM-DD&to=YYYY-MM-DD`，请求跨度 1–7 天（含首尾）；返回含 `from`、`to` 及 `events` 数组的 UTF-8 JSON。无事项时为 `events: []`。写 HTTP 请求得到 `405`，写入只从电脑本机 CLI 进行。
 
