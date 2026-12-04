@@ -108,13 +108,13 @@ function M.build(act,zh)
     end
 
     local guide=box(root,16,16,992,568,C.paper,18)
-    label(guide,24,21,720,51,34,t('用飞书 Agent 管理客厅日程','Manage the family calendar by chat'))
+    label(guide,24,21,720,51,34,t('日程屏使用说明','Calendar guide'))
     button(guide,849,27,118,38,t('返回日历','Back'),act.guide)
     local steps={
-        {t('01  新建一个日程','01  Add an event'),t('「周六上午九点半去图书馆还书。」','“Return library books Saturday at 09:30.”')},
-        {t('02  自定义重复','02  Set a custom repeat'),t('「每隔两周，周二和周四 18:40 游泳，到 3 月 31 日。」','“Swim every other week, Tue and Thu at 18:40, through March 31.”')},
-        {t('03  更改或取消','03  Edit or cancel'),t('「把下周的烘焙课调到十点。」先让 Agent 确认日期和事项。','“Move next week’s baking class to 10:00.” Confirm the event and date first.')},
-        {t('04  看一眼当天安排','04  View a day'),t('在周视图点日期，弹窗内上下滑动；左侧始终显示今天。','Tap a date for a popup; the left column always shows today.')}
+        {t('01  今日日程','01  Today’s agenda'),t('点分组标题展开或收起，列表内可上下滑动。','Tap a group to expand or collapse it; swipe to scroll.')},
+        {t('02  一周日程','02  Weekly schedule'),t('点「上周」或「下周」浏览，点「本周」回到当前周。','Browse using Prev wk or Next wk, or return with This wk.')},
+        {t('03  日程明细','03  Day events'),t('点日期查看当天完整清单，左侧仍显示今天。','Tap a date to open its full list; the left panel stays on today.')},
+        {t('04  演示数据','04  Demo data'),t('本项目使用内置的虚构日程，仅供演示。','This project displays built-in fictional events for demonstration.')}
     }
     for i,s in ipairs(steps) do
         local card=box(guide,24,98+(i-1)*108,944,96,i%2==1 and 0xEFF5EE or 0xF6F2EA,12)

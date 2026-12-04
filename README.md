@@ -7,20 +7,19 @@
 | 项目 | 演示内容 | 运行环境 |
 | --- | --- | --- |
 | [十字路口信号灯](#十字路口信号灯)（[`traffic-light-demo/`](./traffic-light-demo/)） | 四向灯态、车道倒计时、车辆排队与通行 | 支持 AirUI 的 LuatOS Studio 模拟器，1024 × 600 |
-| [客厅日程屏](#客厅日程屏)（[`xxx-demo/`](./xxx-demo/)） | 当前时间、按日明细、一周总览、自定义重复 | AirUI 模拟器 1024 × 600；本机桥接需 Python |
+| [客厅日程屏](#客厅日程屏)（[`xxx-demo/`](./xxx-demo/)） | 当前时间、按日明细、一周总览 | AirUI 模拟器 1024 × 600；无需后台服务 |
 
 ## 客厅日程屏
 
-左栏固定显示当前时间与今天的日程，按「进行中、待开启、已完结」分组，可点标题展开或收起。右栏从周一到周日每天一行，支持切换周次和返回本周。日期行预览最多两项，点日期弹出按时间排列的完整清单。两侧列表独立上下滑动，不用翻页。使用说明保留飞书 Agent 和自定义重复规则。**示例日程均为虚构，截图用固定的演示时间复现。**
+左栏固定显示当前时间与今天的日程，按「进行中、待开启、已完结」分组，可点标题展开或收起。右栏从周一到周日每天一行，支持切换周次和返回本周。日期行预览最多两项，点日期弹出按时间排列的完整清单。两侧列表独立上下滑动，不用翻页。**示例日程均为虚构，截图用固定的演示时间复现。**
 
-- [在 Studio 运行与配置家庭电脑桥接](./xxx-demo/README.md)
-- [查看飞书 Agent 操作和重复规则](./xxx-demo/AGENT.md)
+- [在 Studio 运行 Lua 演示，查看可选的数据接入方案](./xxx-demo/README.md)
 
 | 一周日程和今日安排 | 点击日期，右侧弹出日程列表 |
 | --- | --- |
 | [![一周日程和当天的虚构安排](./xxx-demo/run-demo-assets/calendar-week.png)](./xxx-demo/run-demo-assets/calendar-week.png) | [![右侧日程弹窗与保持不变的今日清单](./xxx-demo/run-demo-assets/calendar-popup.png)](./xxx-demo/run-demo-assets/calendar-popup.png) |
 | **跨年周** | **使用说明** |
-| [![浏览跨年一周，左栏仍显示今天](./xxx-demo/run-demo-assets/calendar-cross-year.png)](./xxx-demo/run-demo-assets/calendar-cross-year.png) | [![飞书 Agent 管理日程和创建自定义重复](./xxx-demo/run-demo-assets/calendar-guide.png)](./xxx-demo/run-demo-assets/calendar-guide.png) |
+| [![浏览跨年一周，左栏仍显示今天](./xxx-demo/run-demo-assets/calendar-cross-year.png)](./xxx-demo/run-demo-assets/calendar-cross-year.png) | [![演示屏的使用说明](./xxx-demo/run-demo-assets/calendar-guide.png)](./xxx-demo/run-demo-assets/calendar-guide.png) |
 
 [查看日期弹窗滑动到列表底部的截图](./xxx-demo/run-demo-assets/calendar-popup-scroll.png)。
 

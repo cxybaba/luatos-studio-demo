@@ -105,22 +105,4 @@ function M.expanded(groups,manual)
     end
     return open
 end
-function M.valid(data,month,maxdays)
-    if type(data)~='table' or data.month~=month or type(data.days)~='table' then return false end
-    local function txt(s,n) return type(s)=='string' and #s<=n and not s:find('[%z\1-\31\127]') end
-    local count=0
-    for key,rows in pairs(data.days) do
-        count=count+1
-        if count>maxdays or type(key)~='string' or key:sub(1,8)~=month..'-'
-            or not key:sub(9):match('^%d%d$') or tonumber(key:sub(9))<1
-            or tonumber(key:sub(9))>maxdays or type(rows)~='table' or #rows>144 then return false end
-        for _,r in ipairs(rows) do
-            if type(r)~='table' or not txt(r.text,160) or not txt(r.rule,128)
-                or (r.at~='' and not hm(r.at))
-                or (r.end_at~=nil and r.end_at~='' and (not hm(r.end_at) or not hm(r.at) or r.end_at<=r.at))
-                or (r.category~='home' and r.category~='learn' and r.category~='life') then return false end
-        end
-    end
-    return count==maxdays
-end
 return M
