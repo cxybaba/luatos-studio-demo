@@ -1,8 +1,10 @@
 PROJECT='living_room_memo'
-VERSION='2.4.0'
+VERSION='2.5.0'
 local sys=require 'sys'
 local scene=require 'memo_scene'
 local ui=require 'memo_ui'
+local store=require 'memo_store'
+local DB_PATH='/calendar_demo.db'
 local TAG='home_calendar_demo'
 local function need(stage,value)
     if not value then log.error(TAG,stage); error(TAG..' '..stage,0) end
@@ -19,14 +21,24 @@ sys.taskInit(function()
     end
     if not zh then log.warn(TAG,'Chinese font unavailable') end
     local y,m,d=scene.now()
+    local repo,seeded=store.open(DB_PATH,scene.key(y,m,d))
+    need('SQLite open/init: '..tostring(seeded),repo)
+    log.info(TAG,'sqlite',DB_PATH,seeded and 'seeded' or 'existing')
     local week=scene.week(y,m,d)
     local follow=true
     local guide,modal=false,nil
     local groups,open,manual={},{},{}
     local paint
     local shown_day,shown_clock
-    local function view(a,b,c)
-        return scene.demo(a,b,c,zh)
+    local function load(by_day,first,last)
+        local rows,err=repo:list(first,last)
+        need('SQLite list: '..tostring(err),rows)
+        for _,e in ipairs(rows) do
+            local items=by_day[e.day] or {}
+            items[#items+1]={at=e.start_at,end_at=e.end_at,category=e.category,
+                text=(not zh and e.title_en) or e.title,rule=(not zh and e.repeat_en) or e.repeat_label}
+            by_day[e.day]=items
+        end
     end
     local function render()
         local ay,am,ad,clock=scene.now()
@@ -39,14 +51,22 @@ sys.taskInit(function()
             end
         end
         shown_day,shown_clock=today,clock
-        for _,day in ipairs(week) do day.rows=day.supported and view(day.y,day.m,day.d) or {} end
-        local rows=view(ay,am,ad)
+        local by_day={}
+        local first=week[1].supported and week[1].key or '2000-01-01'
+        local last=week[7].supported and week[7].key or '2099-12-31'
+        load(by_day,first,last)
+        if today<first or today>last then load(by_day,today,today) end
+        if modal and modal.key~=today and (modal.key<first or modal.key>last) then
+            load(by_day,modal.key,modal.key)
+        end
+        for _,day in ipairs(week) do day.rows=by_day[day.key] or {} end
+        local rows=by_day[today] or {}
         groups=scene.groups(rows,clock)
         open=scene.expanded(groups,manual)
         local panel
         if modal then
             panel={day=modal.key,week=scene.weekname(modal.y,modal.m,modal.d,zh),
-                entries=view(modal.y,modal.m,modal.d)}
+                entries=by_day[modal.key] or {}}
         end
         paint{range=scene.week_text(week,zh),clock=clock,week=week,groups=groups,open=open,count=#rows,guide=guide,
             today=today,today_week=scene.weekname(ay,am,ad,zh),modal=panel}
@@ -65,7 +85,7 @@ sys.taskInit(function()
     function actions.day(o)
         if not o.supported then return end
         modal=o; render()
-        log.info(TAG,'popup',o.key,#view(o.y,o.m,o.d),'today',shown_day)
+        log.info(TAG,'popup',o.key,#o.rows,'today',shown_day)
     end
     function actions.close() modal=nil; render(); log.info(TAG,'closed',week[1].key) end
     function actions.today()

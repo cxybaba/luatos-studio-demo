@@ -114,7 +114,7 @@ function M.build(act,zh)
         {t('01  今日日程','01  Today’s agenda'),t('点分组标题展开或收起，列表内可上下滑动。','Tap a group to expand or collapse it; swipe to scroll.')},
         {t('02  一周日程','02  Weekly schedule'),t('点「上周」或「下周」浏览，点「本周」回到当前周。','Browse using Prev wk or Next wk, or return with This wk.')},
         {t('03  日程明细','03  Day events'),t('点日期查看当天完整清单，左侧仍显示今天。','Tap a date to open its full list; the left panel stays on today.')},
-        {t('04  演示数据','04  Demo data'),t('本项目使用内置的虚构日程，仅供演示。','This project displays built-in fictional events for demonstration.')}
+        {t('04  演示数据','04  Demo data'),t('日程来自本地 SQLite，均为虚构数据。','The local SQLite database contains fictional events only.')}
     }
     for i,s in ipairs(steps) do
         local card=box(guide,24,98+(i-1)*108,944,96,i%2==1 and 0xEFF5EE or 0xF6F2EA,12)
