@@ -79,7 +79,6 @@ function M.build(act,zh)
         end
         for i=n+1,#cards do cards[i].box:set_hidden(true) end
     end
-    label(left,18,542,250,20,13,t('上下滑动 · 点标题展开或收起','Swipe to scroll · tap a group'),C.light)
 
     local right=box(root,316,16,692,568,C.paper,19)
     label(right,19,13,260,43,30,t('一周日程','Weekly schedule'))
@@ -88,7 +87,6 @@ function M.build(act,zh)
     button(right,439,20,70,35,t('下周','Next wk'),function() act.week(1) end)
     button(right,516,20,70,35,t('本周','This wk'),act.today)
     button(right,593,20,80,35,t('使用说明','Guide'),act.guide)
-    label(right,458,65,212,24,14,t('点日期查看完整清单','Tap a day for the full list'),C.sub)
     local names=zh and {'周一','周二','周三','周四','周五','周六','周日'} or {'Mon','Tue','Wed','Thu','Fri','Sat','Sun'}
     local week,items={},{}
     for i,name in ipairs(names) do
@@ -146,7 +144,7 @@ function M.build(act,zh)
         if sig==last_popup then return end
         last_popup=sig
         summary:set_text(#s.entries==0 and t('这一天暂无日程','No events for this day') or
-            t('日程明细  ','Day events  ')..#s.entries..t(' 项 · 上下滑动',' · swipe to scroll'))
+            t('日程明细  ','Day events  ')..#s.entries..t(' 项',' events'))
         for i,e in ipairs(s.entries) do
             if not records[i] then
                 local card=box(list,0,(i-1)*67,565,67,C.paper,0)
