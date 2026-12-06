@@ -45,12 +45,15 @@ def run(app, out):
     assert len(desk_title)==60
     run_cli('update',str(desk['id']),'--day',demo_day,'--start',desk['start_at'],'--end',desk['end_at'],
             '--title',desk_title,'--category',desk['category'])
+    (out/'check_groups.lua').write_text((source/'tests'/'check_groups.lua').read_text())
     for name in ('main.lua','memo_feed.lua','memo_scene.lua','memo_ui.lua'):
         text = (source/name).read_text()
         if name=='memo_feed.lua':
             text = text.replace('127.0.0.1:8765',f'127.0.0.1:{http_port}')
         if name=='memo_scene.lua':
             text = text.replace("os.date('!*t',os.time()+8*3600)",'{year=2026,month=12,day=4,hour=12,min=25,sec=0}')
+        if name=='main.lua':
+            text = text.replace("local scene=require 'memo_scene'", "local scene=require 'memo_scene'\nassert(require 'check_groups')\nlog.info('calendar_test','PASS group time boundaries')", 1)
         (out/name).write_text(text)
     srv = sim = None
     with (out/'server.log').open('w') as log:
@@ -75,6 +78,7 @@ def run(app, out):
             # Start the screen before its feed, to cover cold-start outage as well.
             sim = subprocess.Popen([app,'--headless','--log-dir=.',f'--agent-ctl=127.0.0.1:{control_port}',out],
                                    env=env,cwd=out,stdout=subprocess.DEVNULL)
+            marker('PASS group time boundaries')
             marker('READY home_calendar 1024 600')
             marker('feed unavailable')
             with socket.create_connection(('127.0.0.1',control_port),timeout=4) as ctl, ctl.makefile('rwb') as f:
@@ -181,7 +185,7 @@ def run(app, out):
                 with sqlite3.connect((out/'calendar.db').as_uri()+'?mode=ro',uri=True) as conn:
                     assert conn.execute('PRAGMA integrity_check').fetchone()==('ok',)
                 assert not list(out.glob('calendar_demo.db*'))
-                print('PASS: real HTTP, live DB changes, cross-year, cold start, cache and recovery')
+                print('PASS: group time boundaries, real HTTP, live DB changes, cross-year, cold start, cache and recovery')
         finally:
             stop(sim)
             stop(srv)

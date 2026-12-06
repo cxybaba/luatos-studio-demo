@@ -1,5 +1,5 @@
 PROJECT='living_room_memo'
-VERSION='3.1.1'
+VERSION='3.1.2'
 local sys=require 'sys'
 local scene=require 'memo_scene'
 local ui=require 'memo_ui'

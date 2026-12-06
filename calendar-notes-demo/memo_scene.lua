@@ -1,5 +1,6 @@
 local M={}
 local floor=math.floor
+local DEFAULT_DURATION_MIN=5
 local weeks={'周一','周二','周三','周四','周五','周六','周日'}
 local short={'Mon','Tue','Wed','Thu','Fri','Sat','Sun'}
 local function leap(y) return y%4==0 and (y%100~=0 or y%400==0) end
@@ -56,8 +57,11 @@ function M.groups(rows,clock)
     local now=hm(clock)
     for _,e in ipairs(rows) do
         local start=hm(e.at)
-        local finish=hm(e.end_at)
-        local k=not (now and start) and 2 or now<start and 2 or finish and now<finish and 1 or 3
+        local k=2
+        if now and start and now>=start then
+            local finish=hm(e.end_at) or start+DEFAULT_DURATION_MIN
+            k=now<finish and 1 or 3
+        end
         groups[k][#groups[k]+1]=e
     end
     return groups
